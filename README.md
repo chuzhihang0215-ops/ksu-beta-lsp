@@ -1,0 +1,120 @@
+# KSU 内测版监控 · LSPosed 模块
+
+把 [touchscale/ksu-beta-watcher](https://github.com/touchscale/ksu-beta-watcher) 的「轮询 CI、发现新构建、提醒更新」这套能力，做成一个 **LSPosed / Xposed 模块**：
+
+> 只要打开 **KernelSU**（或 KernelSU-Next）管理器，模块就在管理器**内部**检查官方 CI 的最新内测构建。发现有比本机更新的版本时，直接在管理器界面弹出更新对话框，可以一键下载并安装。
+
+不用另外开一个 App、不用常驻后台、不用保活、不用通知轰炸。
+
+## 它是怎么工作的
+
+```
+管理器进程启动
+  └─ XposedInit（assets/xposed_init）
+       └─ hook Application.attachBaseContext（onCreate 兜底）
+            └─ registerActivityLifecycleCallbacks(Watch)
+                 └─ MainActivity resumed
+                      ├─ 读设置（XSharedPreferences）
+                      ├─ 节流：距上次检查 >= 检查间隔？
+                      └─ 后台线程 Check
+                           ├─ GitHub API：拉该工作流的成功构建
+                           ├─ GitHub API：算最新构建的提交总数 → versionCode
+                           ├─ 与本机已装 versionCode 比较
+                           ├─ GitHub API：compare 取更新日志
+                           └─ 回主线程 → Dialog.show()
+                                └─「下载并安装」→ 模块的 DownloadActivity
+                                     └─ 下载产物 zip → 解出 APK → PackageInstaller
+```
+
+**关键点：不 hook 管理器内部的任何具体方法。** 只用 `Application` + `ActivityLifecycleCallbacks` 判断「管理器主界面被打开了」。所以管理器升级、改混淆、换 Compose 版本都不会导致模块失效。
+
+## 支持的管理器
+
+| 管理器 | 包名 | CI 来源 | 分支 | 产物 |
+|---|---|---|---|---|
+| KernelSU | `me.weishu.kernelsu` | `tiann/KernelSU` `build-manager.yml` | `main` | `manager` |
+| KernelSU-Next | `com.rifsxd.ksunext` | `KernelSU-Next/KernelSU-Next` `build-manager-ci.yml` | `dev` | `manager` |
+
+版本号规则与官方管理器一致：
+
+```
+versionCode = 30000 + 该提交上的提交总数（git rev-list --count HEAD）
+显示编号     = #ci_<提交总数>
+```
+
+判定「有更新」用 `已装 versionCode < 最新构建 versionCode`；拿不到提交数时退回比较 commit 短哈希。
+
+## 安装
+
+1. 装好 LSPosed（KernelSU / KernelSU-Next 均可）。
+2. 安装本模块 APK，在 LSPosed 里启用。
+3. **作用域勾选「KernelSU」**（或 KernelSU-Next）。
+4. 打开模块 App，填 GitHub Token（见下）。
+5. 从最近任务划掉管理器，重新打开 → 就会检查一次。
+
+## GitHub Token
+
+- 检查构建列表用公开 API，**不需要** Token。
+- **下载** CI 产物必须带 Token：不带会返回 401。Token 只需要 `Actions: read` 权限（细粒度 Token 即可，不用给仓库写权限）。
+- Token 只存在本机模块的 SharedPreferences 里，不会上传到任何地方。
+
+> 原项目 `ksu-beta-watcher` 内置了一个 AES-GCM 混淆的 Token。**本模块不使用那个内置 Token**：把一个共享 Token 硬编码进 APK 谁都能反编译取出来，对仓库所有者是风险。请填自己的。
+
+## 设置项
+
+| 设置 | 默认 | 说明 |
+|---|---|---|
+| 启用检查 | 开 | 总开关 |
+| 发现更新时弹窗 | 开 | 关掉则改用通知 |
+| 静默模式 | 关 | 不弹窗，只发通知 |
+| 检查间隔 | 30 分钟 | 范围 5–1440，避免频繁打开管理器时反复请求 |
+| GitHub Token | 空 | 下载用 |
+
+「立即检查更新」按钮走的是和钩子完全一样的判断逻辑，装完模块可以先点它确认配置没问题。
+
+## 一些设计取舍
+
+- **对话框在管理器进程里画**：用的是 `android.app.AlertDialog` + 纯代码构建布局。不加载模块的资源表（模块资源没有注入目标进程，加载会失败）。
+- **下载放在模块自己进程**：`DownloadActivity` 由弹窗通过显式 Intent 拉起，联网、`REQUEST_INSTALL_PACKAGES`、安装会话都在模块进程完成，不碰管理器的权限。
+- **同一版本只提示一次**：弹过的 versionCode 记在本地；长按「稍后」可以彻底忽略这个版本。
+- **失败静默**：网络错误、限流、没产物都只写 logcat / LSPosed 日志，不打扰用户。
+
+## 构建
+
+### 云端（推荐）
+
+推到 `main` 即自动构建，产物在 Actions artifact 和 Releases 里。
+
+可选 Secret（有就签正式包）：`KEYSTORE_BASE64`、`KEYSTORE_PASSWORD`、`KEY_ALIAS`、`KEY_PASSWORD`。
+
+### 本地（不需要 Android SDK）
+
+```bash
+./local-build.sh 1.0.0 1
+```
+
+只用 `aapt2 + javac + d8 + zipalign + apksigner`，产物 `KSUBetaLSP-v1.0.0.apk`。
+需要预先准备 `android.jar`（`ANDROID_JAR` 环境变量）、`r8.jar`（`R8_JAR`）。
+
+## 排障
+
+看日志：
+
+```bash
+adb logcat -s KSUBetaLSP
+```
+
+或在 LSPosed 管理器 → 日志里搜 `KSUBetaLSP`。
+
+| 现象 | 原因 |
+|---|---|
+| 打开管理器没反应 | 作用域没勾管理器；或模块没启用；或管理器进程不是主进程 |
+| 一直提示「已是最新」 | 本机版本已是最新；或提交数取不到（限流） |
+| 不弹窗 | 设了静默模式；或该版本已提示过（长按「稍后」可忽略）；或没到检查间隔 |
+| 下载失败 401 | Token 无效或没有 `Actions: read` |
+| 下载失败 404 | 产物过期（GitHub 只保留 90 天） |
+| 安装失败 | 签名不一致，需先卸载旧管理器（会丢模块列表，先备份） |
+
+## 许可
+
+原项目 `touchscale/ksu-beta-watcher` 未声明 License；本模块为独立重写实现，仅复用其思路与公开 API 调用方式。
