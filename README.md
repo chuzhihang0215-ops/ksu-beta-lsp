@@ -118,3 +118,9 @@ adb logcat -s KSUBetaLSP
 ## 许可
 
 原项目 `touchscale/ksu-beta-watcher` 未声明 License；本模块为独立重写实现，仅复用其思路与公开 API 调用方式。
+
+## 版本记录
+
+- **v1.2** 修正 hook 挂载点（`attachBaseContext` 声明在 `ContextWrapper`，原先 hook `Application` 永远不命中，模块实际不生效）；三条路径统一进 `Watch`，去抖改成进程级静态；补核心逻辑单测 `tools/test`。
+- **v1.1** 补「安装未知应用」权限引导、Android 13+ 通知权限请求、内置排障说明页。
+- **v1.0** 首版：hook 管理器主界面、检查 CI、弹窗、下载安装。
