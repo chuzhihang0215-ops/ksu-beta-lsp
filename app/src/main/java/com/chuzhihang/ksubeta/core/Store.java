@@ -44,7 +44,7 @@ public final class Store {
     }
 
     public static int minInterval(Context ctx) {
-        int v = open(ctx).getInt(K_MIN_INTERVAL, 30);
+        int v = open(ctx).getInt(K_MIN_INTERVAL, 10);
         return v < 5 ? 5 : (v > 1440 ? 1440 : v);
     }
 

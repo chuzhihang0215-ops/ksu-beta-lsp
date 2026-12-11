@@ -41,12 +41,12 @@ public final class Settings {
                     sp.getBoolean("enabled", true),
                     sp.getBoolean("show_dialog", true),
                     sp.getBoolean("notify_only", false),
-                    clamp(sp.getInt("min_interval", 30), 5, 1440),
+                    clamp(sp.getInt("min_interval", 10), 5, 1440),
                     sp.getString("token", ""),
                     sp.getBoolean("debug_mode", false));
         } catch (Throwable t) {
             Log.w("读取模块设置失败，使用默认值", t);
-            return new Settings(true, true, false, 30, "", false);
+            return new Settings(true, true, false, 10, "", false);
         }
     }
 

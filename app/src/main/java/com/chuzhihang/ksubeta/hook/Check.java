@@ -46,10 +46,8 @@ final class Check extends Thread {
                 toastOnUiThread(activity, "KSU 监控：检查失败\n" + msg);
             }
         } finally {
-            try {
-                Local.markChecked(activity, target.pkg);
-            } catch (Throwable ignored) {
-            }
+            // 注意：不在这里 markChecked。失败（限流/断网）不应占用节流窗口，
+            // 否则一次失败会让之后 30 分钟全部静默。成功路径在 doCheck 里标记。
             if (onDone != null) onDone.run();
         }
     }
@@ -93,6 +91,8 @@ final class Check extends Thread {
             throw e;
         }
         Diag.put(activity, target.pkg, "builds", String.valueOf(builds.size()));
+        // 网络检查成功完成才记时间戳（失败不记，下次打开会重试）
+        Local.markChecked(activity, target.pkg);
 
         if (builds.isEmpty()) {
             Diag.fail(activity, target.pkg, "没有成功的构建");

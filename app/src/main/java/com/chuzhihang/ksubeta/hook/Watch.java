@@ -28,6 +28,8 @@ public final class Watch implements Application.ActivityLifecycleCallbacks {
 
     private static volatile long lastTriggerAt = 0L;
     private static volatile boolean checking = false;
+    /** 看门狗：检查线程若异常卡死，90 秒后允许重新发起。 */
+    private static volatile long checkStartedAt = 0L;
 
     private final Target target;
 
@@ -69,8 +71,9 @@ public final class Watch implements Application.ActivityLifecycleCallbacks {
                     || now - Local.lastCheckAt(activity, target.pkg) >= s.minIntervalMinutes * 60_000L;
 
             if (intervalPassed) {
-                if (checking) return;
+                if (checking && now - checkStartedAt < 90_000L) return;
                 checking = true;
+                checkStartedAt = now;
                 new Check(activity, target, s, new Runnable() {
                     @Override
                     public void run() {

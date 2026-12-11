@@ -18,6 +18,20 @@ public final class Local {
         return ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE);
     }
 
+    /** 清掉节流时间戳、已提示、已忽略、待更新缓存（保留其它）。 */
+    public static void resetCheckState(Context ctx, String pkg) {
+        sp(ctx).edit()
+                .remove("last_check_" + pkg)
+                .remove("shown_" + pkg)
+                .remove("ignored_" + pkg)
+                .remove("pending_code_" + pkg)
+                .remove("pending_run_" + pkg)
+                .remove("pending_label_" + pkg)
+                .remove("pending_sha_" + pkg)
+                .remove("pending_title_" + pkg)
+                .apply();
+    }
+
     public static long lastCheckAt(Context ctx, String pkg) {
         return sp(ctx).getLong("last_check_" + pkg, 0L);
     }
