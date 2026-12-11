@@ -54,13 +54,6 @@ android {
     }
 }
 
-androidComponents {
-    onVariants(selector().all()) { variant ->
-        variant.outputs.forEach { output ->
-            output.outputFileName.set("KSUBetaLSP-v$appVersionName.apk")
-        }
-    }
-}
 
 dependencies {
     // Xposed API 只在编译期需要，运行期由 LSPosed 提供；绝不能打进 APK
