@@ -38,6 +38,14 @@
             android:theme="@style/Theme.KSUBetaLSP" />
 
         <receiver
+            android:name=".app.PingReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.chuzhihang.ksubeta.PING" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
             android:name=".app.InstallReceiver"
             android:exported="false">
             <intent-filter>

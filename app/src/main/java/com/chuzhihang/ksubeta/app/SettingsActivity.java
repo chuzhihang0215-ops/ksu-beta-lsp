@@ -211,13 +211,13 @@ public class SettingsActivity extends Activity {
         }
         sb.append("   请在 LSPosed 里确认已勾选对应管理器\n\n");
 
-        // 2 模块是否被注入：看管理器进程有没有写过状态
+        // 2 模块是否被注入：靠心跳广播回传（跨进程读不到对方 sp）
         sb.append("② 注入状态\n");
         boolean injected = false;
         for (int i = 0; i < Target.all().size(); i++) {
             Target t = Target.all().get(i);
-            long last = getSharedPreferences("ksubeta_state", MODE_PRIVATE)
-                    .getLong("last_check_" + t.pkg, 0L);
+            long last = getSharedPreferences(PingReceiver.FILE, MODE_PRIVATE)
+                    .getLong("ping_" + t.pkg, 0L);
             if (last > 0) {
                 injected = true;
                 sb.append("   ").append(t.displayName).append(" 上次检查：")

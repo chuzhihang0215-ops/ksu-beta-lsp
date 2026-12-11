@@ -37,6 +37,9 @@ public final class Watch implements Application.ActivityLifecycleCallbacks {
             if (now - lastTriggerAt < DEBOUNCE_MS) return;
             lastTriggerAt = now;
 
+            // 见到主界面就发心跳：这样自检能区分"没注入"与"注入了但被间隔挡住"
+            Ping.send(activity, target.pkg);
+
             Settings s = Settings.load();
             if (!s.enabled) {
                 Log.i("模块总开关已关闭");
@@ -53,11 +56,6 @@ public final class Watch implements Application.ActivityLifecycleCallbacks {
 
             if (checking) return;
             checking = true;
-            // 标记「模块确实在管理器进程里跑起来了」，供设置页自检读取
-            activity.getSharedPreferences("ksubeta_state", android.content.Context.MODE_PRIVATE)
-                    .edit()
-                    .putLong("injected_at", System.currentTimeMillis())
-                    .apply();
 
             new Check(activity, target, s, new Runnable() {
                 @Override
