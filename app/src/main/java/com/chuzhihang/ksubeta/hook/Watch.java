@@ -9,15 +9,19 @@ import com.chuzhihang.ksubeta.core.Target;
 
 /**
  * 监视管理器界面的打开时机：只在主界面 resumed 时触发检查。
+ *
+ * 有两个来源会调到这里（ActivityLifecycleCallbacks 与 Activity.onResume 的兜底 hook），
+ * 所以去抖与并发标记都必须是进程级静态的，否则会重复检查两次。
  */
 public final class Watch implements Application.ActivityLifecycleCallbacks {
 
     /** 同一进程内，5 秒内重复 resume 不重复检查。 */
     private static final long DEBOUNCE_MS = 5000L;
 
+    private static volatile long lastTriggerAt = 0L;
+    private static volatile boolean checking = false;
+
     private final Target target;
-    private volatile long lastTriggerAt = 0L;
-    private volatile boolean checking = false;
 
     public Watch(Target target) {
         this.target = target;
@@ -34,10 +38,18 @@ public final class Watch implements Application.ActivityLifecycleCallbacks {
             lastTriggerAt = now;
 
             Settings s = Settings.load();
-            if (!s.enabled) return;
+            if (!s.enabled) {
+                Log.i("模块总开关已关闭");
+                return;
+            }
 
             long lastCheck = Local.lastCheckAt(activity, target.pkg);
-            if (now - lastCheck < s.minIntervalMinutes * 60_000L) return;
+            long elapsed = now - lastCheck;
+            if (lastCheck > 0 && elapsed < s.minIntervalMinutes * 60_000L) {
+                Log.i("距上次检查 " + (elapsed / 60_000L) + " 分钟，未到间隔 "
+                        + s.minIntervalMinutes + " 分钟");
+                return;
+            }
 
             if (checking) return;
             checking = true;
