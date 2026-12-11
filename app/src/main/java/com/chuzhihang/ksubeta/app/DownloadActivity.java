@@ -227,47 +227,81 @@ public class DownloadActivity extends Activity {
     }
 
     private void download(String url, String token, File dest) throws IOException {
+        // 第一步：请求 API 拿 302 跳转地址。
+        // GitHub 现在要求 Accept 必须是 application/json（或 +json），
+        // 用 application/octet-stream 会被拒（HTTP 415）。
         HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
+        String blobUrl;
         try {
             conn.setRequestProperty("User-Agent", "KSUBetaLSP/1.0");
-            conn.setRequestProperty("Accept", "application/octet-stream");
+            conn.setRequestProperty("Accept", "application/vnd.github+json");
             conn.setRequestProperty("Authorization", "Bearer " + token);
             conn.setConnectTimeout(20000);
-            conn.setReadTimeout(180000);
-            conn.setInstanceFollowRedirects(true);
+            conn.setReadTimeout(60000);
+            conn.setInstanceFollowRedirects(false);
 
             int code = conn.getResponseCode();
-            if (code < 200 || code >= 300) {
+            if (code == 302 || code == 301 || code == 307) {
+                blobUrl = conn.getHeaderField("Location");
+                if (blobUrl == null || blobUrl.length() == 0) {
+                    throw new IOException("下载失败：服务器未返回跳转地址");
+                }
+            } else if (code >= 200 && code < 300) {
+                // 少数情况直接返回内容，就地下载
+                streamToFile(conn, dest);
+                return;
+            } else {
                 String hint = (code == 401 || code == 403)
                         ? "（Token 无效或没有 Actions: read 权限）"
                         : (code == 404 ? "（产物已过期）" : "");
                 throw new IOException("下载失败 HTTP " + code + hint);
             }
-            long total = conn.getContentLengthLong();
-            InputStream in = new BufferedInputStream(conn.getInputStream(), 64 * 1024);
-            FileOutputStream out = new FileOutputStream(dest);
-            try {
-                byte[] buf = new byte[64 * 1024];
-                long read = 0L;
-                int n;
-                int lastPct = -1;
-                while ((n = in.read(buf)) > 0) {
-                    out.write(buf, 0, n);
-                    read += n;
-                    if (total > 0) {
-                        int pct = (int) (read * 100L / total);
-                        if (pct != lastPct) {
-                            lastPct = pct;
-                            updateProgress(pct);
-                        }
-                    }
-                }
-            } finally {
-                closeQuietly(out);
-                closeQuietly(in);
-            }
         } finally {
             conn.disconnect();
+        }
+
+        // 第二步：从 blob 存储下载。绝不能带 Authorization 头，
+        // Azure blob 见到多余的认证头会拒绝。
+        HttpURLConnection blob = (HttpURLConnection) new URL(blobUrl).openConnection();
+        try {
+            blob.setRequestProperty("User-Agent", "KSUBetaLSP/1.0");
+            blob.setConnectTimeout(20000);
+            blob.setReadTimeout(180000);
+            blob.setInstanceFollowRedirects(true);
+            int code = blob.getResponseCode();
+            if (code < 200 || code >= 300) {
+                throw new IOException("下载失败 HTTP " + code + "（产物存储）");
+            }
+            streamToFile(blob, dest);
+        } finally {
+            blob.disconnect();
+        }
+    }
+
+    /** 把连接内容写到文件，带进度回调。调用方负责 disconnect。 */
+    private void streamToFile(HttpURLConnection conn, File dest) throws IOException {
+        long total = conn.getContentLengthLong();
+        InputStream in = new BufferedInputStream(conn.getInputStream(), 64 * 1024);
+        FileOutputStream out = new FileOutputStream(dest);
+        try {
+            byte[] buf = new byte[64 * 1024];
+            long read = 0L;
+            int n;
+            int lastPct = -1;
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+                read += n;
+                if (total > 0) {
+                    int pct = (int) (read * 100L / total);
+                    if (pct != lastPct) {
+                        lastPct = pct;
+                        updateProgress(pct);
+                    }
+                }
+            }
+        } finally {
+            closeQuietly(out);
+            closeQuietly(in);
         }
     }
 
