@@ -50,6 +50,18 @@ public class SettingsActivity extends Activity {
         setContentView(scroll);
 
         buildUi();
+        requestNotificationPermission();
+    }
+
+    /** Android 13+ 需要运行时通知权限，否则安装结果看不到。 */
+    private void requestNotificationPermission() {
+        try {
+            if (android.os.Build.VERSION.SDK_INT < 33) return;
+            if (checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                    == android.content.pm.PackageManager.PERMISSION_GRANTED) return;
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1001);
+        } catch (Throwable ignored) {
+        }
     }
 
     private void buildUi() {
@@ -99,6 +111,13 @@ public class SettingsActivity extends Activity {
             @Override
             public void onClick(View v) {
                 manualCheck();
+            }
+        });
+
+        addButton("说明 / 排障", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showHelp();
             }
         });
 
@@ -164,6 +183,24 @@ public class SettingsActivity extends Activity {
                     }
                 })
                 .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void showHelp() {
+        String text = "工作原理\n"
+                + "打开管理器主界面时，模块在管理器进程内检查官方 CI 的最新构建，"
+                + "发现比本机新就在管理器里弹出对话框。\n\n"
+                + "没反应时依次检查\n"
+                + "1. LSPosed 里模块已启用\n"
+                + "2. 作用域勾选了「KernelSU」（或 KernelSU-Next）\n"
+                + "3. 把管理器从最近任务划掉后重新打开\n"
+                + "4. 已到检查间隔（默认 30 分钟）\n\n"
+                + "下载需要 GitHub Token，只要 Actions: read 权限。\n\n"
+                + "日志：adb logcat -s KSUBetaLSP";
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("说明 / 排障")
+                .setMessage(text)
+                .setPositiveButton("好", null)
                 .show();
     }
 

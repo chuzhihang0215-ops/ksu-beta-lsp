@@ -84,6 +84,11 @@ public class DownloadActivity extends Activity {
         } catch (Throwable ignored) {
         }
 
+        if (!canInstall()) {
+            showInstallPermissionGuide();
+            return;
+        }
+
         final String token = Store.token(this);
         new Thread(new Runnable() {
             @Override
@@ -101,6 +106,48 @@ public class DownloadActivity extends Activity {
                 }
             }
         }, "ksubeta-download").start();
+    }
+
+    /** 是否允许安装未知来源应用。 */
+    private boolean canInstall() {
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                return getPackageManager().canRequestPackageInstalls();
+            }
+            return true;
+        } catch (Throwable t) {
+            return true;
+        }
+    }
+
+    private void showInstallPermissionGuide() {
+        dismissProgress();
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("需要「安装未知应用」权限")
+                .setMessage("下载完成后需要安装管理器 APK。请允许本模块安装应用后再回来。")
+                .setPositiveButton("去设置", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        try {
+                            android.content.Intent i = new android.content.Intent(
+                                    android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                    android.net.Uri.parse("package:" + getPackageName()));
+                            i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                            startActivity(i);
+                        } catch (Throwable t) {
+                            android.widget.Toast.makeText(DownloadActivity.this,
+                                    "请到系统设置 → 应用 → 特殊权限里手动开启", android.widget.Toast.LENGTH_LONG).show();
+                        }
+                        finish();
+                    }
+                })
+                .setNegativeButton("取消", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        finish();
+                    }
+                })
+                .show();
     }
 
     /** 来源校验：允许管理器进程、或直接点开（无 referrer）的情况。 */
