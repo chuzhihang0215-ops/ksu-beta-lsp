@@ -7,3 +7,4 @@ local.properties
 *.keystore
 build-local/
 KSUBetaLSP-v*.apk
+*.idsig
