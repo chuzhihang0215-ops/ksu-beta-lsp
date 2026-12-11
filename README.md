@@ -116,9 +116,14 @@ adb logcat -s KSUBetaLSP
 | 下载失败 404 | 产物过期（GitHub 只保留 90 天） |
 | 安装失败 | 签名不一致，需先卸载旧管理器（会丢模块列表，先备份） |
 
+## 开源与致谢
+
+- **本模块**：[chuzhihang0215-ops/ksu-beta-lsp](https://github.com/chuzhihang0215-ops/ksu-beta-lsp)，作者 chuzhihang0215-ops，MIT License。
+- **引用的上游项目**：[touchscale/ksu-beta-watcher](https://github.com/touchscale/ksu-beta-watcher)，作者 touchscale。本模块的 CI 监控思路、版本号规则（`30000 + 提交总数`）与 GitHub API 调用方式参考自该项目，在此致谢。上游未声明许可证，本模块为独立重写实现，未复制其代码。
+
 ## 许可
 
-原项目 `touchscale/ksu-beta-watcher` 未声明 License；本模块为独立重写实现，仅复用其思路与公开 API 调用方式。
+MIT License，见 [LICENSE](LICENSE)。
 
 ## 版本记录
 

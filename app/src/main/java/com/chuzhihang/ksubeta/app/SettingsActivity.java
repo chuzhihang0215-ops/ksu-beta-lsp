@@ -197,8 +197,95 @@ public class SettingsActivity extends Activity {
                         buildUi();
                     }
                 })
+                .setNeutralButton("获取说明", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        showTokenGuide();
+                    }
+                })
                 .setNegativeButton("取消", null)
                 .show();
+    }
+
+    /** GitHub Token 获取说明（图文步骤 + 一键打开生成页）。 */
+    private void showTokenGuide() {
+        String text = "为什么需要 Token\n"
+                + "检查更新用公开接口，不需要 Token；但下载 CI 安装包必须认证，"
+                + "这是 GitHub 的规定。Token 只存在你本机，不会上传。\n\n"
+                + "获取步骤（推荐细粒度 Token）\n"
+                + "1. 点下方按钮打开 GitHub 生成页（需登录）\n"
+                + "2. Token name 随便填，如 ksu-beta\n"
+                + "3. Expiration 建议 90 天\n"
+                + "4. Repository access 选 Public Repositories (read-only)\n"
+                + "5. Permissions → Repository permissions → Actions → Read-only\n"
+                + "6. Generate token，复制 github_pat_ 开头的字符串\n"
+                + "7. 回到本模块粘贴保存\n\n"
+                + "注意\n"
+                + "· 只需 Actions: read，不要给仓库写权限\n"
+                + "· 每个使用者需要自己的 Token（共享 Token 会被反编译提取，不安全）\n"
+                + "· 过期后重新生成一个即可";
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("如何获取 GitHub Token")
+                .setMessage(text)
+                .setPositiveButton("打开生成页", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        openUrl("https://github.com/settings/personal-access-tokens/new");
+                    }
+                })
+                .setNegativeButton("关闭", null)
+                .show();
+    }
+
+    /** 关于页：开源信息、作者、引用的上游项目。 */
+    private void showAbout() {
+        String ver;
+        try {
+            ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Throwable t) {
+            ver = "?";
+        }
+        String text = "KSU 内测版监控 · LSPosed 模块\n"
+                + "版本 v" + ver + "\n\n"
+                + "打开 KernelSU / KernelSU-Next 管理器时，自动检查官方 CI 的最新内测构建，"
+                + "发现更新就在管理器里弹出对话框，可一键下载安装。\n\n"
+                + "开源信息\n"
+                + "本模块：github.com/chuzhihang0215-ops/ksu-beta-lsp\n"
+                + "作者：chuzhihang0215-ops\n\n"
+                + "引用的上游项目\n"
+                + "github.com/touchscale/ksu-beta-watcher\n"
+                + "作者：touchscale\n"
+                + "本模块的 CI 监控思路、版本号规则（30000+提交总数）与 GitHub API "
+                + "调用方式参考自该项目，在此致谢。上游未声明许可证，"
+                + "本模块为独立重写实现。\n\n"
+                + "支持的管理器\n"
+                + "· KernelSU（me.weishu.kernelsu，tiann/KernelSU）\n"
+                + "· KernelSU-Next（com.rifsxd.ksunext）";
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("关于")
+                .setMessage(text)
+                .setPositiveButton("本模块仓库", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        openUrl("https://github.com/chuzhihang0215-ops/ksu-beta-lsp");
+                    }
+                })
+                .setNeutralButton("上游项目", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        openUrl("https://github.com/touchscale/ksu-beta-watcher");
+                    }
+                })
+                .setNegativeButton("关闭", null)
+                .show();
+    }
+
+    private void openUrl(String url) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)));
+        } catch (Throwable t) {
+            Toast.makeText(this, "无法打开浏览器", Toast.LENGTH_SHORT).show();
+        }
     }
 
     /** 自检：把「作用域/注入/网络/判定」逐项过一遍，指出卡在哪。 */
@@ -464,12 +551,17 @@ public class SettingsActivity extends Activity {
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
-        menu.add(0, 1, 0, "打开 LSPosed");
+        menu.add(0, 2, 0, "关于");
+        menu.add(0, 1, 1, "打开 LSPosed");
         return true;
     }
 
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
+        if (item.getItemId() == 2) {
+            showAbout();
+            return true;
+        }
         if (item.getItemId() == 1) {
             try {
                 startActivity(new Intent().setClassName("org.lsposed.manager",
