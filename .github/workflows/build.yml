@@ -35,27 +35,52 @@ jobs:
           echo "vname=1.0.$PATCH" >> "$GITHUB_OUTPUT"
           echo "vcode=$RUN" >> "$GITHUB_OUTPUT"
 
-      # 有 keystore secret 就签正式包，没有就出未签名 debug（仍可安装）
-      - name: Decode keystore
-        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
-        run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > ci-keystore.jks
-
-      - name: Build APK
+      # 只有配了 keystore secret 才会签正式包；否则出 debug 包（同样可安装）
+      - name: Prepare signing
+        id: sign
+        env:
+          KS_B64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
-          gradle assembleRelease assembleDebug --no-daemon \
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$GITHUB_WORKSPACE/ci-keystore.jks"
+            echo "have_ks=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "have_ks=no" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build APK (signed)
+        if: steps.sign.outputs.have_ks == 'yes'
+        env:
+          KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KS_KEY_PASS: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          gradle assembleRelease --no-daemon \
             -PappVersionName=${{ steps.meta.outputs.vname }} \
             -PappVersionCode=${{ steps.meta.outputs.vcode }} \
-            ${{ secrets.KEYSTORE_BASE64 != '' && format('-PksStoreFile={0}/ci-keystore.jks', github.workspace) || '' }} \
-            ${{ secrets.KEYSTORE_BASE64 != '' && format('-PksStorePassword={0}', secrets.KEYSTORE_PASSWORD) || '' }} \
-            ${{ secrets.KEYSTORE_BASE64 != '' && format('-PksKeyAlias={0}', secrets.KEY_ALIAS) || '' }} \
-            ${{ secrets.KEYSTORE_BASE64 != '' && format('-PksKeyPassword={0}', secrets.KEY_PASSWORD) || '' }}
+            -PksStoreFile="$GITHUB_WORKSPACE/ci-keystore.jks" \
+            -PksStorePassword="$KS_PASS" \
+            -PksKeyAlias="$KS_ALIAS" \
+            -PksKeyPassword="$KS_KEY_PASS"
 
-      - name: Upload artifacts
+      - name: Build APK (debug)
+        if: steps.sign.outputs.have_ks == 'no'
+        run: |
+          gradle assembleDebug --no-daemon \
+            -PappVersionName=${{ steps.meta.outputs.vname }} \
+            -PappVersionCode=${{ steps.meta.outputs.vcode }}
+
+      - name: Collect APK
+        run: |
+          mkdir -p out
+          find app/build/outputs/apk -name '*.apk' -exec cp {} out/ \;
+          ls -l out
+
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: KSUBetaLSP-apk
-          path: |
-            app/build/outputs/apk/**/*.apk
+          path: out/*.apk
           if-no-files-found: error
 
       - name: Create Release
@@ -66,9 +91,9 @@ jobs:
           name: v${{ steps.meta.outputs.vname }}
           body: |
             ### 中文
-            1. 自动构建 ${{ steps.meta.outputs.vname }}
+            1. 自动构建 v${{ steps.meta.outputs.vname }}
 
             ### English
-            1. Automated build ${{ steps.meta.outputs.vname }}
-          files: app/build/outputs/apk/**/*.apk
+            1. Automated build v${{ steps.meta.outputs.vname }}
+          files: out/*.apk
           prerelease: false
