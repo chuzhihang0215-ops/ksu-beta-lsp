@@ -31,8 +31,7 @@ jobs:
         id: meta
         run: |
           RUN=${{ github.run_number }}
-          if [ "$RUN" -gt 1 ]; then PATCH=$((RUN - 1)); else PATCH=0; fi
-          echo "vname=1.0.$PATCH" >> "$GITHUB_OUTPUT"
+          echo "vname=1.7.1" >> "$GITHUB_OUTPUT"
           echo "vcode=$RUN" >> "$GITHUB_OUTPUT"
 
       # 只有配了 keystore secret 才会签正式包；否则出 debug 包（同样可安装）

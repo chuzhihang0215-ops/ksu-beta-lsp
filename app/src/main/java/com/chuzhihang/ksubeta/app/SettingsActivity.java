@@ -207,25 +207,59 @@ public class SettingsActivity extends Activity {
                 .show();
     }
 
-    /** GitHub Token 获取说明（图文步骤 + 一键打开生成页）。 */
+    /** GitHub Token 获取说明：三种方式任选其一。 */
     private void showTokenGuide() {
-        String text = "为什么需要 Token\n"
+        String intro = "为什么需要 Token\n"
                 + "检查更新用公开接口，不需要 Token；但下载 CI 安装包必须认证，"
                 + "这是 GitHub 的规定。Token 只存在你本机，不会上传。\n\n"
-                + "获取步骤（推荐细粒度 Token）\n"
-                + "1. 点下方按钮打开 GitHub 生成页（需登录）\n"
-                + "2. Token name 随便填，如 ksu-beta\n"
-                + "3. Expiration 建议 90 天\n"
-                + "4. Repository access 选 Public Repositories (read-only)\n"
-                + "5. Permissions → Repository permissions → Actions → Read-only\n"
-                + "6. Generate token，复制 github_pat_ 开头的字符串\n"
-                + "7. 回到本模块粘贴保存\n\n"
-                + "注意\n"
-                + "· 只需 Actions: read，不要给仓库写权限\n"
+                + "三种获取方式（任选一种，点下方按钮查看步骤）\n"
+                + "· 方式一：细粒度 Token（推荐，权限最小）\n"
+                + "· 方式二：经典 Token（步骤最少）\n"
+                + "· 方式三：gh CLI（电脑上已装 gh 时用）\n\n"
+                + "通用注意\n"
+                + "· 只需读取 Actions 的权限，不要给仓库写权限\n"
                 + "· 每个使用者需要自己的 Token（共享 Token 会被反编译提取，不安全）\n"
                 + "· 过期后重新生成一个即可";
         new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                 .setTitle("如何获取 GitHub Token")
+                .setMessage(intro)
+                .setPositiveButton("方式一：细粒度", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        showTokenGuideFine();
+                    }
+                })
+                .setNeutralButton("方式二：经典", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        showTokenGuideClassic();
+                    }
+                })
+                .setNegativeButton("方式三：gh CLI", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        showTokenGuideCli();
+                    }
+                })
+                .show();
+    }
+
+    /** 方式一：细粒度 Token（推荐）。 */
+    private void showTokenGuideFine() {
+        String text = "方式一：细粒度 Token（推荐）\n"
+                + "权限可以精确到「只读 Actions」，最安全。\n\n"
+                + "1. 点下方按钮打开生成页（需登录 GitHub）\n"
+                + "2. Token name 随便填，如 ksu-beta\n"
+                + "3. Expiration 建议 90 天\n"
+                + "4. Repository access 选\n"
+                + "   Public Repositories (read-only access)\n"
+                + "   （KernelSU 是公开仓库，不用授权自己的仓库）\n"
+                + "5. Permissions → Repository permissions\n"
+                + "   → 找到 Actions → 选 Read-only\n"
+                + "6. 点 Generate token\n"
+                + "7. 复制 github_pat_ 开头的字符串，回本模块粘贴保存";
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("方式一：细粒度 Token")
                 .setMessage(text)
                 .setPositiveButton("打开生成页", new DialogInterface.OnClickListener() {
                     @Override
@@ -233,7 +267,75 @@ public class SettingsActivity extends Activity {
                         openUrl("https://github.com/settings/personal-access-tokens/new");
                     }
                 })
-                .setNegativeButton("关闭", null)
+                .setNegativeButton("返回", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        showTokenGuide();
+                    }
+                })
+                .show();
+    }
+
+    /** 方式二：经典 Token。 */
+    private void showTokenGuideClassic() {
+        String text = "方式二：经典 Token（步骤最少）\n"
+                + "勾选一项即可，但权限粒度比细粒度粗。\n\n"
+                + "1. 点下方按钮打开生成页（需登录 GitHub）\n"
+                + "2. Note 随便填，如 ksu-beta\n"
+                + "3. Expiration 建议 90 天\n"
+                + "4. 只勾选 workflow 这一项\n"
+                + "   （它包含读取 Actions 产物的权限，其它都不勾）\n"
+                + "5. 拉到底点 Generate token\n"
+                + "6. 复制 ghp_ 开头的字符串，回本模块粘贴保存\n\n"
+                + "注意：经典 Token 的 workflow 权限也含写工作流能力，\n"
+                + "介意权限范围就用方式一。";
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("方式二：经典 Token")
+                .setMessage(text)
+                .setPositiveButton("打开生成页", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        openUrl("https://github.com/settings/tokens/new?scopes=workflow&description=ksu-beta");
+                    }
+                })
+                .setNegativeButton("返回", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        showTokenGuide();
+                    }
+                })
+                .show();
+    }
+
+    /** 方式三：gh CLI。 */
+    private void showTokenGuideCli() {
+        String text = "方式三：gh CLI（电脑上已装 gh 时用）\n\n"
+                + "1. 电脑终端执行：gh auth token\n"
+                + "2. 复制输出的字符串，回本模块粘贴保存\n\n"
+                + "⚠ 重要提醒\n"
+                + "gh auth token 输出的是你 gh 登录用的完整令牌，\n"
+                + "权限等于你的账号（能读写你的仓库）。\n"
+                + "把它填进 App 意味着这个令牌离开了电脑。\n"
+                + "仅建议在私有/测试环境临时使用；\n"
+                + "日常请用方式一或方式二生成最小权限令牌。\n\n"
+                + "更稳妥的 CLI 做法：\n"
+                + "gh auth login 用最小权限令牌登录，\n"
+                + "或直接在网页按方式一生成。";
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("方式三：gh CLI")
+                .setMessage(text)
+                .setPositiveButton("gh 安装说明", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        openUrl("https://cli.github.com/");
+                    }
+                })
+                .setNegativeButton("返回", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        showTokenGuide();
+                    }
+                })
                 .show();
     }
 
