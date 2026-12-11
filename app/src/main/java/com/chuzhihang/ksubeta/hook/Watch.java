@@ -53,6 +53,11 @@ public final class Watch implements Application.ActivityLifecycleCallbacks {
 
             if (checking) return;
             checking = true;
+            // 标记「模块确实在管理器进程里跑起来了」，供设置页自检读取
+            activity.getSharedPreferences("ksubeta_state", android.content.Context.MODE_PRIVATE)
+                    .edit()
+                    .putLong("injected_at", System.currentTimeMillis())
+                    .apply();
 
             new Check(activity, target, s, new Runnable() {
                 @Override

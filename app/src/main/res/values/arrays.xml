@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      LSPosed 推荐作用域：模块启用时会默认勾选这里列出的应用。
+      不声明的话作用域为空，模块不会被注入到任何进程（看起来就是"没效果"）。
+    -->
+    <string-array name="xposed_scope">
+        <item>me.weishu.kernelsu</item>
+        <item>com.rifsxd.ksunext</item>
+    </string-array>
+</resources>

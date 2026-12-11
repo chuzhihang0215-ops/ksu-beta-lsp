@@ -114,6 +114,13 @@ public class SettingsActivity extends Activity {
             }
         });
 
+        addButton("运行自检", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                runSelfCheck();
+            }
+        });
+
         addButton("说明 / 排障", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -183,6 +190,60 @@ public class SettingsActivity extends Activity {
                     }
                 })
                 .setNegativeButton("取消", null)
+                .show();
+    }
+
+    /** 自检：把「作用域/注入/网络/判定」逐项过一遍，指出卡在哪。 */
+    private void runSelfCheck() {
+        StringBuilder sb = new StringBuilder();
+        // 1 作用域
+        sb.append("① 作用域\n");
+        boolean anyInstalled = false;
+        for (int i = 0; i < Target.all().size(); i++) {
+            Target t = Target.all().get(i);
+            Installed ins = Installed.read(this, t);
+            if (ins.present) anyInstalled = true;
+            sb.append("   ").append(t.displayName).append("：")
+                    .append(ins.present ? "已安装 " + ins.label() : "未安装").append('\n');
+        }
+        if (!anyInstalled) {
+            sb.append("   → 本机没有受支持的管理器，模块不会做任何事\n");
+        }
+        sb.append("   请在 LSPosed 里确认已勾选对应管理器\n\n");
+
+        // 2 模块是否被注入：看管理器进程有没有写过状态
+        sb.append("② 注入状态\n");
+        boolean injected = false;
+        for (int i = 0; i < Target.all().size(); i++) {
+            Target t = Target.all().get(i);
+            long last = getSharedPreferences("ksubeta_state", MODE_PRIVATE)
+                    .getLong("last_check_" + t.pkg, 0L);
+            if (last > 0) {
+                injected = true;
+                sb.append("   ").append(t.displayName).append(" 上次检查：")
+                        .append(new java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US)
+                                .format(new java.util.Date(last))).append('\n');
+            }
+        }
+        if (!injected) {
+            sb.append("   还没有检查记录 → 说明模块没在管理器里跑起来\n");
+            sb.append("   常见原因：作用域没勾 / 模块没启用 / 装完没重启管理器\n");
+        }
+        sb.append('\n');
+
+        // 3 设置
+        sb.append("③ 当前设置\n");
+        sb.append("   总开关：").append(Store.enabled(this) ? "开" : "关").append('\n');
+        sb.append("   检查间隔：").append(Store.minInterval(this)).append(" 分钟\n");
+        sb.append("   Token：").append(Store.token(this).length() > 0 ? "已填" : "未填（下载需要）").append('\n');
+        sb.append('\n');
+        sb.append("详细日志：adb logcat -s KSUBetaLSP\n");
+        sb.append("模块注入成功时会打印「模块已注入进程」");
+
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("运行自检")
+                .setMessage(sb.toString())
+                .setPositiveButton("好", null)
                 .show();
     }
 

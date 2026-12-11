@@ -58,6 +58,10 @@
         <meta-data
             android:name="xposedsharedprefs"
             android:value="true" />
+        <!-- 推荐作用域：装上后在 LSPosed 里启用模块时会自动勾选 KernelSU / KernelSU-Next -->
+        <meta-data
+            android:name="xposedscope"
+            android:resource="@array/xposed_scope" />
     </application>
 
 </manifest>
