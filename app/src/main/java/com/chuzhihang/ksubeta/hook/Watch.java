@@ -41,6 +41,9 @@ public final class Watch implements Application.ActivityLifecycleCallbacks {
             Ping.send(activity, target.pkg);
 
             Settings s = Settings.load();
+            if (s.debug) {
+                Log.i("调试模式：本次打开将强制检查并提示结果");
+            }
             if (!s.enabled) {
                 Log.i("模块总开关已关闭");
                 return;
@@ -48,7 +51,7 @@ public final class Watch implements Application.ActivityLifecycleCallbacks {
 
             long lastCheck = Local.lastCheckAt(activity, target.pkg);
             long elapsed = now - lastCheck;
-            if (lastCheck > 0 && elapsed < s.minIntervalMinutes * 60_000L) {
+            if (!s.debug && lastCheck > 0 && elapsed < s.minIntervalMinutes * 60_000L) {
                 Log.i("距上次检查 " + (elapsed / 60_000L) + " 分钟，未到间隔 "
                         + s.minIntervalMinutes + " 分钟");
                 return;

@@ -5,6 +5,7 @@ import android.app.AlertDialog;
 import android.app.ProgressDialog;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -89,6 +90,13 @@ public class SettingsActivity extends Activity {
             @Override
             public void onChecked(boolean v) {
                 Store.open(SettingsActivity.this).edit().putBoolean(Store.K_NOTIFY_ONLY, v).apply();
+            }
+        });
+
+        addSwitch("调试模式（每次打开管理器都提示结果）", Store.debug(this), new OnChecked() {
+            @Override
+            public void onChecked(boolean v) {
+                Store.open(SettingsActivity.this).edit().putBoolean(Store.K_DEBUG, v).apply();
             }
         });
 
@@ -196,55 +204,94 @@ public class SettingsActivity extends Activity {
     /** 自检：把「作用域/注入/网络/判定」逐项过一遍，指出卡在哪。 */
     private void runSelfCheck() {
         StringBuilder sb = new StringBuilder();
-        // 1 作用域
-        sb.append("① 作用域\n");
+        SharedPreferences ping = getSharedPreferences(PingReceiver.FILE, MODE_PRIVATE);
+
+        // ① 目标管理器
+        sb.append("① 目标管理器\n");
         boolean anyInstalled = false;
         for (int i = 0; i < Target.all().size(); i++) {
             Target t = Target.all().get(i);
             Installed ins = Installed.read(this, t);
             if (ins.present) anyInstalled = true;
             sb.append("   ").append(t.displayName).append("：")
-                    .append(ins.present ? "已安装 " + ins.label() : "未安装").append('\n');
+                    .append(ins.present ? "已装 " + ins.label() : "未装").append('\n');
         }
         if (!anyInstalled) {
-            sb.append("   → 本机没有受支持的管理器，模块不会做任何事\n");
+            sb.append("   → 本机没有受支持的管理器，模块不会做事\n");
         }
-        sb.append("   请在 LSPosed 里确认已勾选对应管理器\n\n");
+        sb.append('\n');
 
-        // 2 模块是否被注入：靠心跳广播回传（跨进程读不到对方 sp）
+        // ② 注入状态
         sb.append("② 注入状态\n");
         boolean injected = false;
         for (int i = 0; i < Target.all().size(); i++) {
             Target t = Target.all().get(i);
-            long last = getSharedPreferences(PingReceiver.FILE, MODE_PRIVATE)
-                    .getLong("ping_" + t.pkg, 0L);
+            long last = ping.getLong("ping_" + t.pkg, 0L);
             if (last > 0) {
                 injected = true;
-                sb.append("   ").append(t.displayName).append(" 上次检查：")
-                        .append(new java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US)
-                                .format(new java.util.Date(last))).append('\n');
+                sb.append("   ").append(t.displayName).append(" 已注入，最后活动 ")
+                        .append(fmtTime(last)).append('\n');
             }
         }
         if (!injected) {
-            sb.append("   还没有检查记录 → 说明模块没在管理器里跑起来\n");
-            sb.append("   常见原因：作用域没勾 / 模块没启用 / 装完没重启管理器\n");
+            sb.append("   ✗ 没有心跳 → 模块没在管理器进程里跑起来\n");
+            sb.append("     检查：LSPosed 已启用本模块 / 作用域已勾选管理器 / 装完重启了管理器\n");
         }
         sb.append('\n');
 
-        // 3 设置
-        sb.append("③ 当前设置\n");
-        sb.append("   总开关：").append(Store.enabled(this) ? "开" : "关").append('\n');
-        sb.append("   检查间隔：").append(Store.minInterval(this)).append(" 分钟\n");
-        sb.append("   Token：").append(Store.token(this).length() > 0 ? "已填" : "未填（下载需要）").append('\n');
+        // ③ 最近一次检查的诊断流水
+        sb.append("③ 最近一次检查\n");
+        String log = "";
+        for (int i = 0; i < Target.all().size(); i++) {
+            Target t = Target.all().size() > i ? Target.all().get(i) : null;
+            if (t == null) continue;
+            long at = ping.getLong("diag_at_" + t.pkg, 0L);
+            if (at <= 0) continue;
+            String value = ping.getString("diag_value_" + t.pkg, "");
+            String level = ping.getString("diag_level_" + t.pkg, "info");
+            String mark = "fail".equals(level) ? "✗" : ("ok".equals(level) ? "✓" : "·");
+            sb.append("   ").append(mark).append(' ').append(value)
+                    .append("   (").append(fmtTime(at)).append(")\n");
+            String l = ping.getString("diag_log_" + t.pkg, "");
+            if (l.length() > 0) {
+                sb.append("   ── 过程 ──\n");
+                for (String line : l.split("\n")) {
+                    sb.append("     ").append(line).append('\n');
+                }
+            }
+        }
+        if (!injected) {
+            sb.append("   （还没有检查记录）\n");
+        }
         sb.append('\n');
-        sb.append("详细日志：adb logcat -s KSUBetaLSP\n");
-        sb.append("模块注入成功时会打印「模块已注入进程」");
+
+        // ④ 当前设置
+        sb.append("④ 当前设置\n");
+        sb.append("   总开关：").append(Store.enabled(this) ? "开" : "关").append('\n');
+        sb.append("   弹窗：").append(Store.showDialog(this) ? "开" : "关（改用通知）").append('\n');
+        sb.append("   静默模式：").append(Store.notifyOnly(this) ? "开" : "关").append('\n');
+        sb.append("   检查间隔：").append(Store.minInterval(this)).append(" 分钟\n");
+        sb.append("   Token：").append(Store.token(this).length() > 0 ? "已填" : "未填").append('\n');
+        if (Store.token(this).length() == 0) {
+            sb.append("   ⚠ 未填 Token 时 GitHub 匿名接口只有 60 次/小时限额，很容易被限流\n");
+        }
+        sb.append('\n');
+        sb.append("日志：adb logcat -s KSUBetaLSP");
 
         new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                 .setTitle("运行自检")
                 .setMessage(sb.toString())
                 .setPositiveButton("好", null)
                 .show();
+    }
+
+    private static String fmtTime(long t) {
+        try {
+            return new java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.US)
+                    .format(new java.util.Date(t));
+        } catch (Throwable e) {
+            return String.valueOf(t);
+        }
     }
 
     private void showHelp() {

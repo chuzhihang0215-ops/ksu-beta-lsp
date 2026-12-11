@@ -20,14 +20,17 @@ public final class Settings {
     public final boolean notifyOnly;
     public final int minIntervalMinutes;
     public final String token;
+    /** 调试模式：跳过节流与"已提示过"限制，每次都给出可见反馈。 */
+    public final boolean debug;
 
     private Settings(boolean enabled, boolean showDialog, boolean notifyOnly,
-                     int minIntervalMinutes, String token) {
+                     int minIntervalMinutes, String token, boolean debug) {
         this.enabled = enabled;
         this.showDialog = showDialog;
         this.notifyOnly = notifyOnly;
         this.minIntervalMinutes = minIntervalMinutes;
         this.token = token;
+        this.debug = debug;
     }
 
     public static Settings load() {
@@ -39,10 +42,11 @@ public final class Settings {
                     sp.getBoolean("show_dialog", true),
                     sp.getBoolean("notify_only", false),
                     clamp(sp.getInt("min_interval", 30), 5, 1440),
-                    sp.getString("token", ""));
+                    sp.getString("token", ""),
+                    sp.getBoolean("debug_mode", false));
         } catch (Throwable t) {
             Log.w("读取模块设置失败，使用默认值", t);
-            return new Settings(true, true, false, 30, "");
+            return new Settings(true, true, false, 30, "", false);
         }
     }
 

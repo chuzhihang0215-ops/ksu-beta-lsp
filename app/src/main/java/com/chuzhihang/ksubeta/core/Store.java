@@ -16,6 +16,7 @@ public final class Store {
     public static final String K_NOTIFY_ONLY = "notify_only";
     public static final String K_MIN_INTERVAL = "min_interval";
     public static final String K_TOKEN = "token";
+    public static final String K_DEBUG = "debug_mode";
 
     private Store() {
     }
@@ -45,6 +46,10 @@ public final class Store {
     public static int minInterval(Context ctx) {
         int v = open(ctx).getInt(K_MIN_INTERVAL, 30);
         return v < 5 ? 5 : (v > 1440 ? 1440 : v);
+    }
+
+    public static boolean debug(Context ctx) {
+        return open(ctx).getBoolean(K_DEBUG, false);
     }
 
     public static String token(Context ctx) {
