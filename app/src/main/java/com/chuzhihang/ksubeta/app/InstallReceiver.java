@@ -20,6 +20,22 @@ public class InstallReceiver extends BroadcastReceiver {
         if (intent == null || !Installer.ACTION_RESULT.equals(intent.getAction())) return;
         int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -100);
         String message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
+
+        // -1 = STATUS_PENDING_USER_ACTION：不是失败！
+        // 系统要求把确认 Intent 启动起来，才会弹出「是否安装」对话框。
+        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            try {
+                Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
+                if (confirm != null) {
+                    confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    context.startActivity(confirm);
+                }
+            } catch (Throwable t) {
+                notify(context, "需要确认", "无法打开安装确认框：" + t);
+            }
+            return;
+        }
+
         boolean ok = status == PackageInstaller.STATUS_SUCCESS;
         String text;
         if (ok) {

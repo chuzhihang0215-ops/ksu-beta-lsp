@@ -122,16 +122,17 @@ final class Check extends Thread {
             Diag.fail(activity, target.pkg, "该版本已被忽略：" + buildCode);
             return;
         }
-        if (!settings.debug && buildCode > 0 && buildCode == Local.shownVersion(activity, target.pkg)) {
-            Diag.fail(activity, target.pkg, "该版本已提示过，不再重复弹：" + buildCode);
-            return;
-        }
+        // 注意：不再用"已提示过"做拦截。用户预期是：只要还没装上新版，
+        // 每次打开管理器（超过检查间隔后）都提醒，直到装上或长按"稍后"忽略。
 
         final List<String> changelog = installed.hasSha()
                 ? GitHub.compare(target, installed.sha, newest.headSha, 8, settings.token)
                 : Collections.<String>emptyList();
 
         Diag.ok(activity, target.pkg, "发现更新：" + installed.label() + " → " + newest.ciLabel());
+        // 缓存待更新信息：节流期间重开管理器时直接用它弹窗
+        Local.savePending(activity, target.pkg, buildCode,
+                newest.ciLabel(), newest.headSha, newest.title, newest.runId);
 
         final Build fNewest = newest;
         activity.runOnUiThread(new Runnable() {

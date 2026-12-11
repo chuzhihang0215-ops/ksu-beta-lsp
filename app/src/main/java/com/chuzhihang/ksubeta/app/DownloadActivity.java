@@ -202,7 +202,7 @@ public class DownloadActivity extends Activity {
             public void run() {
                 dismissProgress();
                 Toast.makeText(DownloadActivity.this,
-                        "已在后台安装，结果会通过通知告诉你", Toast.LENGTH_LONG).show();
+                        "下载完成，请在弹出的确认框中点击「安装」", Toast.LENGTH_LONG).show();
                 finish();
             }
         });

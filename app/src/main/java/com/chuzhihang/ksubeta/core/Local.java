@@ -35,6 +35,49 @@ public final class Local {
         sp(ctx).edit().putLong("shown_" + pkg, versionCode).apply();
     }
 
+    // ---------- 待更新缓存：节流期间重开管理器时直接用它弹窗，不再请求网络 ----------
+
+    public static void savePending(Context ctx, String pkg, long versionCode,
+                                   String ciLabel, String sha, String title, long runId) {
+        sp(ctx).edit()
+                .putLong("pending_run_" + pkg, runId)
+                .putLong("pending_code_" + pkg, versionCode)
+                .putString("pending_label_" + pkg, ciLabel)
+                .putString("pending_sha_" + pkg, sha)
+                .putString("pending_title_" + pkg, title)
+                .apply();
+    }
+
+    public static void clearPending(Context ctx, String pkg) {
+        sp(ctx).edit()
+                .remove("pending_run_" + pkg)
+                .remove("pending_code_" + pkg)
+                .remove("pending_label_" + pkg)
+                .remove("pending_sha_" + pkg)
+                .remove("pending_title_" + pkg)
+                .apply();
+    }
+
+    public static long pendingRunId(Context ctx, String pkg) {
+        return sp(ctx).getLong("pending_run_" + pkg, 0L);
+    }
+
+    public static long pendingCode(Context ctx, String pkg) {
+        return sp(ctx).getLong("pending_code_" + pkg, -1L);
+    }
+
+    public static String pendingLabel(Context ctx, String pkg) {
+        return sp(ctx).getString("pending_label_" + pkg, "");
+    }
+
+    public static String pendingSha(Context ctx, String pkg) {
+        return sp(ctx).getString("pending_sha_" + pkg, "");
+    }
+
+    public static String pendingTitle(Context ctx, String pkg) {
+        return sp(ctx).getString("pending_title_" + pkg, "");
+    }
+
     /** 用户点过「忽略此版本」。 */
     public static long ignoredVersion(Context ctx, String pkg) {
         return sp(ctx).getLong("ignored_" + pkg, -1L);
