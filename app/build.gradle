@@ -7,12 +7,12 @@ def appVersionCode = (project.findProperty('appVersionCode') ?: '1').toString().
 
 android {
     namespace 'com.chuzhihang.ksubeta'
-    compileSdk 34
+    compileSdk 36
 
     defaultConfig {
         applicationId 'com.chuzhihang.ksubeta'
         minSdk 29
-        targetSdk 34
+        targetSdk 34  // 保持 34，避免 targetSdk 35+ 的 edge-to-edge 等行为变更
         versionCode appVersionCode
         versionName appVersionName
     }
