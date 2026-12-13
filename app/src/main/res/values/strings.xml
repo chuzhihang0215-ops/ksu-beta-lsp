@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">KSU 内测版监控</string>
+    <!-- 现代 API 用 android:description 作为模块说明 -->
+    <string name="module_description">打开 KernelSU / KernelSU-Next 管理器时检查官方 CI 内测构建，发现更新弹出对话框，可一键下载安装</string>
 </resources>

@@ -50,6 +50,7 @@ public class SettingsActivity extends Activity {
         scroll.addView(content);
         setContentView(scroll);
 
+        RemotePrefs.init(this);
         buildUi();
         requestNotificationPermission();
     }
@@ -75,28 +76,28 @@ public class SettingsActivity extends Activity {
         addSwitch("启用检查", Store.enabled(this), new OnChecked() {
             @Override
             public void onChecked(boolean v) {
-                Store.open(SettingsActivity.this).edit().putBoolean(Store.K_ENABLED, v).apply();
+                RemotePrefs.putBoolean(SettingsActivity.this, Store.K_ENABLED, v);
             }
         });
 
         addSwitch("发现更新时弹窗", Store.showDialog(this), new OnChecked() {
             @Override
             public void onChecked(boolean v) {
-                Store.open(SettingsActivity.this).edit().putBoolean(Store.K_SHOW_DIALOG, v).apply();
+                RemotePrefs.putBoolean(SettingsActivity.this, Store.K_SHOW_DIALOG, v);
             }
         });
 
         addSwitch("静默模式（不弹窗，只用通知）", Store.notifyOnly(this), new OnChecked() {
             @Override
             public void onChecked(boolean v) {
-                Store.open(SettingsActivity.this).edit().putBoolean(Store.K_NOTIFY_ONLY, v).apply();
+                RemotePrefs.putBoolean(SettingsActivity.this, Store.K_NOTIFY_ONLY, v);
             }
         });
 
         addSwitch("调试模式（每次打开管理器都提示结果）", Store.debug(this), new OnChecked() {
             @Override
             public void onChecked(boolean v) {
-                Store.open(SettingsActivity.this).edit().putBoolean(Store.K_DEBUG, v).apply();
+                RemotePrefs.putBoolean(SettingsActivity.this, Store.K_DEBUG, v);
             }
         });
 
@@ -171,8 +172,7 @@ public class SettingsActivity extends Activity {
                         }
                         if (v < 5) v = 5;
                         if (v > 1440) v = 1440;
-                        Store.open(SettingsActivity.this).edit()
-                                .putInt(Store.K_MIN_INTERVAL, v).apply();
+                        RemotePrefs.putInt(SettingsActivity.this, Store.K_MIN_INTERVAL, v);
                         buildUi();
                     }
                 })
@@ -192,8 +192,7 @@ public class SettingsActivity extends Activity {
                 .setPositiveButton("保存", new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface d, int which) {
-                        Store.open(SettingsActivity.this).edit()
-                                .putString(Store.K_TOKEN, et.getText().toString().trim()).apply();
+                        RemotePrefs.putString(SettingsActivity.this, Store.K_TOKEN, et.getText().toString().trim());
                         buildUi();
                     }
                 })

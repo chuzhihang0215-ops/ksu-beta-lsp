@@ -125,7 +125,20 @@ adb logcat -s KSUBetaLSP
 
 MIT License，见 [LICENSE](LICENSE)。
 
+## 技术栈说明（v2.0 起）
+
+v2.0 已从**已废弃的旧版 XposedBridge API**（`de.robv.android.xposed.*`）迁移到 **libxposed 现代 API**（`io.github.libxposed.*`），消除 LSPosed「使用了已废弃且即将移除的功能」警告：
+
+| | 旧版（≤1.7.1） | 现代 API（≥2.0） |
+|---|---|---|
+| 入口 | `assets/xposed_init` + `IXposedHookLoadPackage` | `META-INF/xposed/java_init.list` + `extends XposedModule` |
+| 元数据 | manifest 里 `xposedmodule` / `xposedscope` 等 | `META-INF/xposed/{java_init,scope}.list` + `module.prop` |
+| 挂钩 | `XposedBridge.hookAllMethods` | `hook(Method).intercept(...)` 拦截器链 |
+| 设置共享 | `XSharedPreferences`（已移除） | `getRemotePreferences()` + XposedService 写入 |
+
 ## 版本记录
+
+- **v2.0** 迁移到 libxposed 现代 API，消除 LSPosed 废弃警告；设置改用 Remote Preferences，模块 App 通过 XposedService 写入并双向兜底本地存储。
 
 - **v1.7.1** Token 获取说明扩展为三种方式：细粒度 Token（推荐）、经典 Token、gh CLI（含权限风险提醒），每种都可一键打开对应页面。
 

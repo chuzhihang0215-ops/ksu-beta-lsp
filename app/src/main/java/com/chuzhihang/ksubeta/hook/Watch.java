@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.app.Application;
 import android.os.Bundle;
 
+import android.content.SharedPreferences;
+
 import com.chuzhihang.ksubeta.core.Build;
 import com.chuzhihang.ksubeta.core.Installed;
 import com.chuzhihang.ksubeta.core.Local;
@@ -32,9 +34,12 @@ public final class Watch implements Application.ActivityLifecycleCallbacks {
     private static volatile long checkStartedAt = 0L;
 
     private final Target target;
+    /** 设置来源（Remote Preferences），由 ModuleEntry 注入。 */
+    private final SharedPreferences prefs;
 
-    public Watch(Target target) {
+    public Watch(Target target, SharedPreferences prefs) {
         this.target = target;
+        this.prefs = prefs;
     }
 
     @Override
@@ -50,7 +55,7 @@ public final class Watch implements Application.ActivityLifecycleCallbacks {
             // 见到主界面就发心跳：自检能区分"没注入"与"注入了但被间隔挡住"
             Ping.send(activity, target.pkg);
 
-            final Settings s = Settings.load();
+            final Settings s = Settings.from(prefs);
             if (!s.enabled) {
                 Log.i("模块总开关已关闭");
                 return;

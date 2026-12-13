@@ -56,6 +56,8 @@ android {
 
 
 dependencies {
-    // Xposed API 只在编译期需要，运行期由 LSPosed 提供；绝不能打进 APK
-    compileOnly files('libs/xposed-api-82.jar')
+    // libxposed 现代 API：compileOnly，运行期由框架提供，绝不能打进 APK
+    compileOnly 'io.github.libxposed:api:101.0.1'
+    // 模块 App 侧通过 service 写 Remote Preferences / 连接框架
+    implementation 'io.github.libxposed:service:101.0.0'
 }

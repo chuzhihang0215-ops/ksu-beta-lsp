@@ -17,6 +17,7 @@
         android:icon="@drawable/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
+        android:description="@string/module_description"
         android:theme="@style/Theme.KSUBetaLSP">
 
         <activity
@@ -53,23 +54,6 @@
             </intent-filter>
         </receiver>
 
-        <!-- ===== LSPosed 模块声明 ===== -->
-        <meta-data
-            android:name="xposedmodule"
-            android:value="true" />
-        <meta-data
-            android:name="xposeddescription"
-            android:value="打开 KernelSU / KernelSU-Next 管理器时检查官方 CI 内测构建，发现更新弹出对话框" />
-        <meta-data
-            android:name="xposedminversion"
-            android:value="93" />
-        <meta-data
-            android:name="xposedsharedprefs"
-            android:value="true" />
-        <!-- 推荐作用域：装上后在 LSPosed 里启用模块时会自动勾选 KernelSU / KernelSU-Next -->
-        <meta-data
-            android:name="xposedscope"
-            android:resource="@array/xposed_scope" />
     </application>
 
 </manifest>
