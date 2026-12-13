@@ -1,22 +1,24 @@
 # ksu-beta-lsp
 
+[中文说明](README.md)
+
 An LSPosed module that checks KernelSU / KernelSU-Next manager CI builds when the manager app is opened, and shows an update dialog with one-click download and install. No resident background process.
 
 ## Features
 
-- Checks for new CI builds shortly after the manager app starts; failures are silent and never crash the manager.
-- Update dialog showing the new version/build number, date and changelog, with **Download and update** (via Android DownloadManager and the system installer) or **Later**. The same build is not prompted again, and checks run at most once every 30 minutes.
-- Supports KernelSU (`me.weishu.kernelsu`, tiann/KernelSU, `ksud`) and KernelSU-Next (`me.weishu.kernelsu.next`, KernelSU-Next/KernelSU-Next, `ksud_oss`).
-- Version rule: an update is available when the installed manager's versionCode is lower than the latest CI run number.
-- Optional GitHub Token (`Actions:read` only) stored only on the device; without one it falls back to unauthenticated API access with rate limits.
-- Settings for notification sound and check interval, plus a diagnostics entry showing the last check result.
+- Hooks `Application.attachBaseContext` in the manager app, then checks for new CI builds on its own thread about 1 second after startup; failures are silent and never crash the manager.
+- Update dialog showing the new version/build number, date and changelog (from the GitHub Release notes), with **Download and update** (via Android DownloadManager and the system installer) or **Later**. Updates are re-shown on each manager launch (throttled by a 30-minute cache); long-pressing Later ignores that version permanently.
+- Supports KernelSU (`me.weishu.kernelsu`, tiann/KernelSU, `ksud`) and KernelSU-Next (`com.rifsxd.ksunext`, KernelSU-Next/KernelSU-Next, `ksud_oss`).
+- Version rule: an update is available when the installed manager's versionCode is lower than the latest CI build's versionCode (30000 + commit count).
+- Checking the build list needs no token, but downloading CI artifacts requires a GitHub Token with `Actions:read` permission, stored only on the device.
+- Settings for enabling checks, popup/notification mode, and check interval (default 30 minutes), plus a diagnostics entry showing the last check result.
 
 ## Installation
 
-1. Download the latest `app-debug.apk` from Releases.
-2. Install it, enable the module in LSPosed, and select the KernelSU manager in scope (select both managers if both are installed).
-3. Force-stop and reopen the manager, and enable the module in the manager's own module list (restart the device if needed).
-4. Open the manager; if a newer CI build exists, an update dialog appears.
+1. Make sure LSPosed is installed.
+2. Install this module's APK from Releases and enable it in LSPosed, selecting the KernelSU manager in scope (select both managers if both are installed).
+3. Open the module app and enter a GitHub Token with `Actions:read` permission (required for downloading; token creation is linked in the app).
+4. Swipe away and reopen the manager (restart the device if needed), enable the module in the manager's own module list, and open the manager; if a newer CI build exists, an update dialog appears.
 
 Note: the APK is named `app-debug.apk` because the CI build does not enable minify/shrink. Installing it over the previous version keeps settings and the token.
 
