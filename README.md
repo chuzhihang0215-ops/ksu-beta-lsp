@@ -1,3 +1,5 @@
+[English](README.en.md)
+
 # KSU 内测版监控 · LSPosed 模块
 
 把 [touchscale/ksu-beta-watcher](https://github.com/touchscale/ksu-beta-watcher) 的「轮询 CI、发现新构建、提醒更新」这套能力，做成一个 **LSPosed / Xposed 模块**：
