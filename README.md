@@ -149,6 +149,8 @@ v2.0 已从**已废弃的旧版 XposedBridge API**（`de.robv.android.xposed.*`�
 
 ## 版本记录
 
+- **v2.3** 补 `onPackageReady` 入口（官方示例的 hook 落点，用 `param.getClassLoader()`）；hook 挂在 `onPackageLoaded` 和 `onPackageReady` 两处，谁先成功谁生效、不重复。日志同时写入 LSPosed 日志（LSPosed 管理器→日志可看 `KSUBetaLSP`）。
+
 - **v2.2.1** 修复 Diag 诊断广播缺 intent-filter（「运行自检」一直读不到检查流水）；检查失败改为始终 Toast 提示（不再只在调试模式）。
 
 - **v2.2** 新增免 Token 模式：无 Token 时走 GitHub Actions 中转的 Release 资产（`kernelsu-latest`），检查与下载都不再要求 Token；`Token` 变为可选项。
