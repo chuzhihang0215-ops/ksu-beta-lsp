@@ -92,6 +92,16 @@ public final class Local {
         return sp(ctx).getString("pending_title_" + pkg, "");
     }
 
+    // ---------- 管理器进程里保存的 Token（对话框里刚填的，兜底 Remote Preferences 的延迟） ----------
+
+    public static String managerToken(Context ctx, String pkg) {
+        return sp(ctx).getString("mgr_token_" + pkg, "");
+    }
+
+    public static void setManagerToken(Context ctx, String pkg, String token) {
+        sp(ctx).edit().putString("mgr_token_" + pkg, token == null ? "" : token).apply();
+    }
+
     /** 用户点过「忽略此版本」。 */
     public static long ignoredVersion(Context ctx, String pkg) {
         return sp(ctx).getLong("ignored_" + pkg, -1L);

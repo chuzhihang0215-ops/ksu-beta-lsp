@@ -140,6 +140,8 @@ v2.0 已从**已废弃的旧版 XposedBridge API**（`de.robv.android.xposed.*`�
 
 ## 版本记录
 
+- **v2.1** 自动校验 GitHub Token：打开管理器或打开模块本身时，没有 Token / Token 无效会自动弹窗索要——弹窗里有获取方法说明、「去获取 Token」按钮（跳浏览器打开 GitHub Token 创建页）和输入框，保存前先在线验证。
+
 - **v2.0** 迁移到 libxposed 现代 API，消除 LSPosed 废弃警告；设置改用 Remote Preferences，模块 App 通过 XposedService 写入并双向兜底本地存储。
 
 - **v1.7.1** Token 获取说明扩展为三种方式：细粒度 Token（推荐）、经典 Token、gh CLI（含权限风险提醒），每种都可一键打开对应页面。

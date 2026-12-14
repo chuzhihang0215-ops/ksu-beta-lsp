@@ -39,6 +39,14 @@
             android:theme="@style/Theme.KSUBetaLSP" />
 
         <receiver
+            android:name=".app.TokenSaveReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.chuzhihang.ksubeta.SAVE_TOKEN" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
             android:name=".app.PingReceiver"
             android:exported="true">
             <intent-filter>

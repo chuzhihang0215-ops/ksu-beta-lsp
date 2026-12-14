@@ -64,6 +64,17 @@ public final class Watch implements Application.ActivityLifecycleCallbacks {
             final Installed installed = Installed.read(activity, target);
             if (!installed.present) return;
 
+            // ── Token 门禁：没填 Token 就弹窗索要（不往下走）──
+            // 读设置优先 Remote Preferences；它可能有延迟，再看一眼管理进程里缓存的那份
+            String eff = s.token == null ? "" : s.token.trim();
+            if (eff.length() == 0) eff = Local.managerToken(activity, target.pkg).trim();
+            if (eff.length() == 0) {
+                Log.i("还没有 GitHub Token，弹窗索要");
+                TokenGate.showMissing(activity);
+                return;
+            }
+            final Settings sWithToken = s.withToken(eff);
+
             // 装上了新版 → 清掉待更新缓存
             long pendingCode = Local.pendingCode(activity, target.pkg);
             if (pendingCode > 0 && installed.versionCode >= pendingCode) {
@@ -79,7 +90,7 @@ public final class Watch implements Application.ActivityLifecycleCallbacks {
                 if (checking && now - checkStartedAt < 90_000L) return;
                 checking = true;
                 checkStartedAt = now;
-                new Check(activity, target, s, new Runnable() {
+                new Check(activity, target, sWithToken, new Runnable() {
                     @Override
                     public void run() {
                         checking = false;
@@ -89,7 +100,7 @@ public final class Watch implements Application.ActivityLifecycleCallbacks {
             }
 
             // 节流期间：有待更新缓存就直接弹，不请求网络
-            if (pendingCode > 0 && s.showDialog && !s.notifyOnly) {
+            if (pendingCode > 0 && sWithToken.showDialog && !sWithToken.notifyOnly) {
                 if (pendingCode == Local.ignoredVersion(activity, target.pkg)) return;
                 final Build cached = new Build(
                         Local.pendingRunId(activity, target.pkg), 0L,
@@ -103,7 +114,7 @@ public final class Watch implements Application.ActivityLifecycleCallbacks {
                         try {
                             if (activity.isFinishing() || activity.isDestroyed()) return;
                             Dialog.show(activity, target, installed, cached,
-                                    Collections.<String>emptyList(), s);
+                                    Collections.<String>emptyList(), sWithToken);
                         } catch (Throwable t) {
                             Log.w("缓存弹窗失败", t);
                         }

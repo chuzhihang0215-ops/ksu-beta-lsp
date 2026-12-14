@@ -26,6 +26,7 @@ import com.chuzhihang.ksubeta.core.GitHub;
 import com.chuzhihang.ksubeta.core.Installed;
 import com.chuzhihang.ksubeta.core.Store;
 import com.chuzhihang.ksubeta.core.Target;
+import com.chuzhihang.ksubeta.core.TokenCheck;
 
 import java.util.List;
 
@@ -53,6 +54,59 @@ public class SettingsActivity extends Activity {
         RemotePrefs.init(this);
         buildUi();
         requestNotificationPermission();
+
+        // 打开模块本身时自动校验 Token（无/无效 → 弹窗索要）
+        ui.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                autoCheckToken();
+            }
+        }, 800);
+    }
+
+    private boolean tokenCheckedOnOpen = false;
+
+    /** 打开模块本身时自动校验 Token：没有或无效 → 弹窗索要（带获取方法+获取按钮）。 */
+    private void autoCheckToken() {
+        if (tokenCheckedOnOpen) return;
+        tokenCheckedOnOpen = true;
+        final String t = Store.token(this);
+        if (t == null || t.trim().length() == 0) {
+            TokenDialog.show(this, "还没有 GitHub Token",
+                    "还没有填写 GitHub Token。\n它是下载 KernelSU CI 安装包所必需的（检查更新本身不需要它）。",
+                    "", new TokenDialog.OnSaved() {
+                        @Override
+                        public void onSaved(String token) {
+                            RemotePrefs.putString(SettingsActivity.this, Store.K_TOKEN, token);
+                            buildUi();
+                        }
+                    });
+            return;
+        }
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final TokenCheck.Result r = TokenCheck.validate(t);
+                if (r.state == TokenCheck.OK) return;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            TokenDialog.show(SettingsActivity.this, "GitHub Token 无效",
+                                    "你填写的 GitHub Token 无效或已过期：\n" + r.message,
+                                    t, new TokenDialog.OnSaved() {
+                                        @Override
+                                        public void onSaved(String token) {
+                                            RemotePrefs.putString(SettingsActivity.this, Store.K_TOKEN, token);
+                                            buildUi();
+                                        }
+                                    });
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                });
+            }
+        }, "ksubeta-token-open-check").start();
     }
 
     /** Android 13+ 需要运行时通知权限，否则安装结果看不到。 */

@@ -7,6 +7,7 @@ import com.chuzhihang.ksubeta.core.GitHub;
 import com.chuzhihang.ksubeta.core.Installed;
 import com.chuzhihang.ksubeta.core.Local;
 import com.chuzhihang.ksubeta.core.Target;
+import com.chuzhihang.ksubeta.core.TokenCheck;
 
 import java.util.Collections;
 import java.util.List;
@@ -77,6 +78,20 @@ final class Check extends Thread {
         if (!installed.present) {
             Diag.fail(activity, target.pkg, target.displayName + " 未安装");
             Log.i(target.displayName + " 未安装，跳过");
+            return;
+        }
+
+        // ── Token 有效性校验（自动识别）──
+        TokenCheck.Result tc = TokenCheck.validate(settings.token);
+        Diag.put(activity, target.pkg, "token_check",
+                tc.state == TokenCheck.OK ? "有效" : ("无效：" + tc.message));
+        if (tc.state == TokenCheck.INVALID) {
+            Diag.fail(activity, target.pkg, "Token 无效：" + tc.message);
+            TokenGate.showInvalid(activity, tc.message, settings.token);
+            return;
+        }
+        if (tc.state == TokenCheck.EMPTY) {
+            TokenGate.showMissing(activity);
             return;
         }
 

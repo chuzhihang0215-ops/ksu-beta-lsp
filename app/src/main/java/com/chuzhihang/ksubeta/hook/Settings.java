@@ -55,6 +55,12 @@ public final class Settings {
         }
     }
 
+    /** 复制一份并替换 token（用于管理器进程里刚保存的 token 兜底）。 */
+    public Settings withToken(String newToken) {
+        return new Settings(enabled, showDialog, notifyOnly, minIntervalMinutes,
+                newToken == null ? "" : newToken, debug);
+    }
+
     public static Settings defaults() {
         return new Settings(true, true, false, 10, "", false);
     }
