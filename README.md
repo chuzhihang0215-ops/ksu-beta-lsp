@@ -147,7 +147,17 @@ v2.0 已从**已废弃的旧版 XposedBridge API**（`de.robv.android.xposed.*`�
 - 填了 GitHub Token 时仍走原来的 GitHub API 直连路径（可选）。
 - KernelSU-Next 暂无中转源，仍需 Token。
 
+## 模块自身更新检测
+
+打开模块 App 时会自动查本仓库的 GitHub Releases（30 分钟节流一次）：
+
+- 有新版本 → 弹「发现模块新版本 vX.Y.Z」对话框，列出**更新内容**，可「下载并安装」/「查看发布页」/「稍后」
+- 设置页有「检查模块更新」按钮可手动检查
+- 下载的是 release 里的 APK 资产（公开，匿名可下），下载完走已有 PackageInstaller 安装确认框
+
 ## 版本记录
+
+- **v2.4** 模块自身更新检测（GitHub Releases → 新版本弹窗 + 更新内容 + 下载安装）；发布说明改由 git log 自动生成（Release body = 本次提交列表）。
 
 - **v2.3** 补 `onPackageReady` 入口（官方示例的 hook 落点，用 `param.getClassLoader()`）；hook 挂在 `onPackageLoaded` 和 `onPackageReady` 两处，谁先成功谁生效、不重复。日志同时写入 LSPosed 日志（LSPosed 管理器→日志可看 `KSUBetaLSP`）。
 

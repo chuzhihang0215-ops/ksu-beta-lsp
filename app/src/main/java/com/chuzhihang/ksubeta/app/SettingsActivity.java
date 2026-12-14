@@ -63,6 +63,14 @@ public class SettingsActivity extends Activity {
                 autoCheckToken();
             }
         }, 800);
+
+        // 打开模块本身时自动检查模块自身的 GitHub 新版本 → 有更新弹提示
+        ui.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                SelfUpdater.autoCheck(SettingsActivity.this);
+            }
+        }, 1200);
     }
 
     private boolean tokenCheckedOnOpen = false;
@@ -169,6 +177,13 @@ public class SettingsActivity extends Activity {
             @Override
             public void onClick(View v) {
                 manualCheck();
+            }
+        });
+
+        addButton("检查模块更新", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                SelfUpdater.check(SettingsActivity.this);
             }
         });
 

@@ -15,6 +15,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -31,7 +34,7 @@ jobs:
         id: meta
         run: |
           RUN=${{ github.run_number }}
-          echo "vname=2.3.0" >> "$GITHUB_OUTPUT"
+          echo "vname=2.4.0" >> "$GITHUB_OUTPUT"
           echo "vcode=$RUN" >> "$GITHUB_OUTPUT"
 
       # 只有配了 keystore secret 才会签正式包；否则出 debug 包（同样可安装）
@@ -82,17 +85,32 @@ jobs:
           path: out/*.apk
           if-no-files-found: error
 
+      - name: Generate release notes
+        id: notes
+        run: |
+          PREV=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)
+          if [ -n "$PREV" ]; then RANGE="$PREV..HEAD"; else RANGE="HEAD"; fi
+          git log --pretty=format:'%s' "$RANGE" > /tmp/notes.txt || true
+          if [ ! -s /tmp/notes.txt ]; then git log -1 --pretty=format:'%s' > /tmp/notes.txt; fi
+          {
+            echo 'body<<__NOTES_EOF__'
+            echo '### 中文'
+            i=1
+            while IFS= read -r line; do
+              [ -z "$line" ] && continue
+              echo "$i. $line"
+              i=$((i+1))
+            done < /tmp/notes.txt
+            echo '__NOTES_EOF__'
+          } >> "$GITHUB_OUTPUT"
+          echo "--- release notes ---"; cat /tmp/notes.txt | head -20
+
       - name: Create Release
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
           name: v${{ steps.meta.outputs.vname }}
-          body: |
-            ### 中文
-            1. 自动构建 v${{ steps.meta.outputs.vname }}
-
-            ### English
-            1. Automated build v${{ steps.meta.outputs.vname }}
+          body: ${{ steps.notes.outputs.body }}
           files: out/*.apk
           prerelease: false
