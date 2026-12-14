@@ -149,6 +149,8 @@ v2.0 已从**已废弃的旧版 XposedBridge API**（`de.robv.android.xposed.*`�
 
 ## 版本记录
 
+- **v2.2.1** 修复 Diag 诊断广播缺 intent-filter（「运行自检」一直读不到检查流水）；检查失败改为始终 Toast 提示（不再只在调试模式）。
+
 - **v2.2** 新增免 Token 模式：无 Token 时走 GitHub Actions 中转的 Release 资产（`kernelsu-latest`），检查与下载都不再要求 Token；`Token` 变为可选项。
 
 - **v2.1** 自动校验 GitHub Token：打开管理器或打开模块本身时，没有 Token / Token 无效会自动弹窗索要——弹窗里有获取方法说明、「去获取 Token」按钮（跳浏览器打开 GitHub Token 创建页）和输入框，保存前先在线验证。

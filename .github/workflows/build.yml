@@ -31,7 +31,7 @@ jobs:
         id: meta
         run: |
           RUN=${{ github.run_number }}
-          echo "vname=2.2.0" >> "$GITHUB_OUTPUT"
+          echo "vname=2.2.1" >> "$GITHUB_OUTPUT"
           echo "vcode=$RUN" >> "$GITHUB_OUTPUT"
 
       # 只有配了 keystore secret 才会签正式包；否则出 debug 包（同样可安装）

@@ -46,9 +46,8 @@ final class Check extends Thread {
             String msg = t.getMessage() == null ? t.toString() : t.getMessage();
             Diag.fail(activity, target.pkg, "检查异常：" + msg);
             Log.w("检查更新失败", t);
-            if (settings.debug) {
-                toastOnUiThread(activity, "KSU 监控：检查失败\n" + msg);
-            }
+            // 失败不再只写日志：给一个 Toast，用户才知道"没弹窗"是为什么
+            toastOnUiThread(activity, "KSU 监控：检查失败\n" + msg);
         } finally {
             // 注意：不在这里 markChecked。失败（限流/断网）不应占用节流窗口，
             // 否则一次失败会让之后 30 分钟全部静默。成功路径在 doCheck 里标记。
