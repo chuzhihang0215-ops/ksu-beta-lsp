@@ -4,13 +4,30 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: Probe with github.token
+      - name: Try download manager artifact with github.token
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          echo "== list workflow runs (github.token) =="
-          curl -s -o /tmp/runs.json -w "http=%{http_code}\n" "https://api.github.com/repos/tiann/KernelSU/actions/workflows/build-manager.yml/runs?branch=main&per_page=1"
-          head -c 200 /tmp/runs.json; echo
-          echo "== list artifacts (github.token) =="
-          curl -s -o /tmp/arts.json -w "http=%{http_code}\n" "https://api.github.com/repos/tiann/KernelSU/actions/artifacts?per_page=1"
-          head -c 200 /tmp/arts.json; echo
+          python3 - <<'PY'
+          import json, os, urllib.request
+          tok = os.environ['GH_TOKEN']
+          h = {'User-Agent':'probe','Accept':'application/vnd.github+json','Authorization':'Bearer '+tok}
+          r = urllib.request.urlopen(urllib.request.Request('https://api.github.com/repos/tiann/KernelSU/actions/workflows/build-manager.yml/runs?branch=main&per_page=20', headers=h))
+          runs=json.loads(r.read())['workflow_runs']
+          ok=[x for x in runs if x['conclusion']=='success']
+          print("success runs:", [x['id'] for x in ok][:3])
+          run=ok[0]['id']
+          a=json.loads(urllib.request.urlopen(urllib.request.Request(f'https://api.github.com/repos/tiann/KernelSU/actions/runs/{run}/artifacts', headers=h)).read())
+          names=[x['name'] for x in a['artifacts']]
+          print("artifact count:", len(names), "manager in:", 'manager' in names)
+          mgr=[x for x in a['artifacts'] if x['name']=='manager'][0]
+          print("manager id:", mgr['id'], "size:", mgr['size_in_bytes'])
+          try:
+              req=urllib.request.Request(f"https://api.github.com/repos/tiann/KernelSU/actions/artifacts/{mgr['id']}/zip", headers=h)
+              rr=urllib.request.urlopen(req, timeout=120)
+              print("zip status:", rr.status, rr.headers.get('Content-Type'), rr.headers.get('Content-Length'))
+              data=rr.read(1000)
+              print("first4:", data[:4])
+          except Exception as e:
+              print("zip ERR:", repr(e)[:300])
+          PY
