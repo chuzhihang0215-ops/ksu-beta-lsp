@@ -11,6 +11,7 @@ import android.util.Log;
 import android.widget.Toast;
 
 import com.chuzhihang.ksubeta.core.GitHub;
+import com.chuzhihang.ksubeta.core.Relay;
 import com.chuzhihang.ksubeta.core.Store;
 import com.chuzhihang.ksubeta.core.Target;
 
@@ -37,6 +38,8 @@ public class DownloadActivity extends Activity {
     private ProgressDialog progress;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private volatile boolean finished = false;
+    /** true → 免 Token 中转源（本仓库 Release 资产），false → 原 GitHub API 直连 */
+    private boolean relayMode = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -48,6 +51,7 @@ public class DownloadActivity extends Activity {
         String label = getIntent().getStringExtra("versionLabel");
         String sha = getIntent().getStringExtra("sha");
         long versionCode = getIntent().getLongExtra("versionCode", -1L);
+        relayMode = getIntent().getBooleanExtra("relay", false);
 
         // 只接受被管理器拉起的请求，避免任意 App 借本模块的 token 触发下载
         if (!launchedByManager()) {
@@ -171,6 +175,10 @@ public class DownloadActivity extends Activity {
 
     private void runDownload(Target t, long runId, String token, String label,
                              String sha, long versionCode) throws IOException {
+        if (relayMode) {
+            runRelayDownload(t, label, sha);
+            return;
+        }
         if (token.length() == 0) {
             throw new IOException("还没填 GitHub Token。请打开「KSU 内测版监控」→ 设置，粘贴一个带 Actions: read 的 token。");
         }
@@ -206,6 +214,54 @@ public class DownloadActivity extends Activity {
                 finish();
             }
         });
+    }
+
+    /** 免 Token 路径：直接从本仓库的中转 Release 资产下载 manager.zip。 */
+    private void runRelayDownload(Target t, String label, String sha) throws IOException {
+        setMessage("正在下载（免 Token 中转源）…");
+        File dir = new File(getExternalFilesDir(null), "apk");
+        if (!dir.exists() && !dir.mkdirs()) throw new IOException("无法创建下载目录");
+        File zip = new File(dir, "manager-relay.zip");
+        downloadRelay(Relay.DOWNLOAD_URL, zip);
+
+        setMessage("解包 APK…");
+        File apk = unzipApk(zip, dir, t, label, sha);
+        try {
+            zip.delete();
+        } catch (Throwable ignored) {
+        }
+        if (apk == null) throw new IOException("中转源压缩包里没有 APK");
+
+        setMessage("正在安装…");
+        Installer.install(this, apk);
+
+        ui.post(new Runnable() {
+            @Override
+            public void run() {
+                dismissProgress();
+                Toast.makeText(DownloadActivity.this,
+                        "下载完成，请在弹出的确认框中点击「安装」", Toast.LENGTH_LONG).show();
+                finish();
+            }
+        });
+    }
+
+    /** 匿名下载中转源文件（不带任何 Authorization）。 */
+    private void downloadRelay(String url, File dest) throws IOException {
+        HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
+        try {
+            conn.setRequestProperty("User-Agent", "KSUBetaLSP/1.0");
+            conn.setConnectTimeout(20000);
+            conn.setReadTimeout(180000);
+            conn.setInstanceFollowRedirects(true);
+            int code = conn.getResponseCode();
+            if (code < 200 || code >= 300) {
+                throw new IOException("中转源下载失败 HTTP " + code);
+            }
+            streamToFile(conn, dest);
+        } finally {
+            conn.disconnect();
+        }
     }
 
     private void setMessage(final String text) {

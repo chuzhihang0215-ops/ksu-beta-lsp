@@ -138,7 +138,18 @@ v2.0 已从**已废弃的旧版 XposedBridge API**（`de.robv.android.xposed.*`�
 | 挂钩 | `XposedBridge.hookAllMethods` | `hook(Method).intercept(...)` 拦截器链 |
 | 设置共享 | `XSharedPreferences`（已移除） | `getRemotePreferences()` + XposedService 写入 |
 
+## 免 Token 模式（v2.2 起，默认）
+
+默认不需要任何 GitHub Token：
+
+- 本仓库的 `relay-kernelsu.yml` 每 20 分钟用 Actions 自带的 `GITHUB_TOKEN` 把 `tiann/KernelSU` `build-manager.yml` 最新成功构建的 `manager` 产物转存为公开 Release 资产（tag `kernelsu-latest`，含 `manager.zip` 和 `latest.json`）。
+- 模块没有 Token 时就读这份 `latest.json` 判断更新，点「下载并安装」直接从 `manager.zip` 下载——全程匿名，无 API 限额。
+- 填了 GitHub Token 时仍走原来的 GitHub API 直连路径（可选）。
+- KernelSU-Next 暂无中转源，仍需 Token。
+
 ## 版本记录
+
+- **v2.2** 新增免 Token 模式：无 Token 时走 GitHub Actions 中转的 Release 资产（`kernelsu-latest`），检查与下载都不再要求 Token；`Token` 变为可选项。
 
 - **v2.1** 自动校验 GitHub Token：打开管理器或打开模块本身时，没有 Token / Token 无效会自动弹窗索要——弹窗里有获取方法说明、「去获取 Token」按钮（跳浏览器打开 GitHub Token 创建页）和输入框，保存前先在线验证。
 

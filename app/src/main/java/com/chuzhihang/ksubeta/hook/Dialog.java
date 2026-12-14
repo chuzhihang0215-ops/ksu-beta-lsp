@@ -102,7 +102,7 @@ final class Dialog {
         b.setPositiveButton("下载并安装", new android.content.DialogInterface.OnClickListener() {
             @Override
             public void onClick(android.content.DialogInterface d, int which) {
-                startDownload(activity, target, build);
+                startDownload(activity, target, build, settings);
             }
         });
         b.setNeutralButton("查看构建", new android.content.DialogInterface.OnClickListener() {
@@ -136,10 +136,14 @@ final class Dialog {
     }
 
     /** 拉起模块自己的下载界面（模块持有 REQUEST_INSTALL_PACKAGES 与 FileProvider）。 */
-    private static void startDownload(Context ctx, Target target, Build build) {
+    private static void startDownload(Context ctx, Target target, Build build, Settings settings) {
         try {
             Intent i = new Intent();
             i.setClassName(Target.MODULE_PKG, Target.MODULE_PKG + ".app.DownloadActivity");
+            // 没填 Token 走免 Token 中转源；填了 Token 走原直连
+            boolean relay = settings == null || settings.token == null
+                    || settings.token.trim().length() == 0;
+            i.putExtra("relay", relay);
             i.putExtra("owner", target.owner);
             i.putExtra("repo", target.repo);
             i.putExtra("artifact", target.artifact);

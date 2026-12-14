@@ -6,6 +6,7 @@ import com.chuzhihang.ksubeta.core.Build;
 import com.chuzhihang.ksubeta.core.GitHub;
 import com.chuzhihang.ksubeta.core.Installed;
 import com.chuzhihang.ksubeta.core.Local;
+import com.chuzhihang.ksubeta.core.Relay;
 import com.chuzhihang.ksubeta.core.Target;
 import com.chuzhihang.ksubeta.core.TokenCheck;
 
@@ -15,9 +16,11 @@ import java.util.List;
 /**
  * 后台线程检查 CI 是否有比本机更新的构建，命中就回主线程提示。
  *
+ * 两条数据源：
+ *   1) 没填 GitHub Token → 免 Token 的 GitHub Actions 中转源（Relay，本仓库 Release 资产）
+ *   2) 填了 Token        → 原来直连 GitHub API 的路径（先校验 Token）
+ *
  * 关键改动：任何失败都通过 {@link Diag} 记录下来并回传，不再只写 logcat。
- * 之前网络失败（尤其匿名请求被 GitHub 限流到 403）是静默的，
- * 用户只能看到"没有弹窗"，完全无从判断。
  */
 final class Check extends Thread {
 
@@ -73,7 +76,8 @@ final class Check extends Thread {
         Installed installed = Installed.read(activity, target);
         Diag.put(activity, target.pkg, "installed", installed.label());
         Diag.put(activity, target.pkg, "installed_code", String.valueOf(installed.versionCode));
-        Diag.put(activity, target.pkg, "token", settings.token.length() > 0 ? "已填" : "未填");
+        boolean hasToken = settings.token != null && settings.token.trim().length() > 0;
+        Diag.put(activity, target.pkg, "token", hasToken ? "已填" : "未填（走免 Token 中转）");
 
         if (!installed.present) {
             Diag.fail(activity, target.pkg, target.displayName + " 未安装");
@@ -81,8 +85,21 @@ final class Check extends Thread {
             return;
         }
 
-        // ── Token 有效性校验（自动识别）──
-        TokenCheck.Result tc = TokenCheck.validate(settings.token);
+        final String token = settings.token == null ? "" : settings.token.trim();
+
+        // ── 没填 Token：走免 Token 的 GitHub Actions 中转源 ──
+        if (token.length() == 0) {
+            if (Relay.supports(target)) {
+                doCheckViaRelay(installed);
+            } else {
+                Diag.fail(activity, target.pkg,
+                        "未填 Token，且该管理器（" + target.displayName + "）没有免 Token 中转源，请填 GitHub Token");
+            }
+            return;
+        }
+
+        // ── 有 Token：原直连路径，先校验 Token 有效性 ──
+        TokenCheck.Result tc = TokenCheck.validate(token);
         Diag.put(activity, target.pkg, "token_check",
                 tc.state == TokenCheck.OK ? "有效" : ("无效：" + tc.message));
         if (tc.state == TokenCheck.INVALID) {
@@ -97,12 +114,10 @@ final class Check extends Thread {
 
         List<Build> builds;
         try {
-            builds = GitHub.fetchRuns(target, 8, settings.token);
+            builds = GitHub.fetchRuns(target, 8, token);
         } catch (java.io.IOException e) {
             String m = e.getMessage() == null ? e.toString() : e.getMessage();
-            Diag.fail(activity, target.pkg, "拉取构建失败：" + m
-                    + (settings.token.length() == 0
-                    ? "（当前未填 Token，GitHub 匿名限额仅 60 次/小时，很容易被限流）" : ""));
+            Diag.fail(activity, target.pkg, "拉取构建失败：" + m);
             throw e;
         }
         Diag.put(activity, target.pkg, "builds", String.valueOf(builds.size()));
@@ -115,12 +130,39 @@ final class Check extends Thread {
         }
 
         Build newest = builds.get(0);
-        long count = GitHub.commitCount(target, newest.headSha, settings.token);
+        long count = GitHub.commitCount(target, newest.headSha, token);
         if (count > 0) newest = newest.withCommitCount(count);
 
         Diag.put(activity, target.pkg, "newest", newest.ciLabel() + " " + newest.sha8());
         Diag.put(activity, target.pkg, "newest_title", newest.title);
 
+        handleNewest(installed, newest, null);
+    }
+
+    /** 免 Token 路径：读本仓库由 Actions 中转的 Release 资产（kernelsu-latest）。 */
+    private void doCheckViaRelay(Installed installed) throws Exception {
+        Relay.Info info;
+        try {
+            info = Relay.fetch();
+        } catch (java.io.IOException e) {
+            Diag.fail(activity, target.pkg, "读取免 Token 中转源失败：" + e.getMessage());
+            throw e;
+        }
+        Build newest = Relay.toBuild(info, target);
+        Diag.put(activity, target.pkg, "source", "免 Token 中转（kernelsu-latest）");
+        Diag.put(activity, target.pkg, "newest", newest.ciLabel() + " " + newest.sha8());
+        Diag.put(activity, target.pkg, "newest_title", newest.title);
+        Local.markChecked(activity, target.pkg);
+        handleNewest(installed, newest, info.changelog);
+    }
+
+    /**
+     * 拿到最新构建后：比对版本 → 弹更新对话框。
+     *
+     * @param providedChangelog 非 null 时直接用（中转源自带的更新日志）；null 时走 GitHub compare
+     */
+    private void handleNewest(Installed installed, Build newest, List<String> providedChangelog)
+            throws Exception {
         if (!installed.isOlderThan(newest, target)) {
             Diag.ok(activity, target.pkg, "已是最新（" + installed.label()
                     + " / 最新 " + newest.ciLabel() + "）");
@@ -140,9 +182,14 @@ final class Check extends Thread {
         // 注意：不再用"已提示过"做拦截。用户预期是：只要还没装上新版，
         // 每次打开管理器（超过检查间隔后）都提醒，直到装上或长按"稍后"忽略。
 
-        final List<String> changelog = installed.hasSha()
-                ? GitHub.compare(target, installed.sha, newest.headSha, 8, settings.token)
-                : Collections.<String>emptyList();
+        final List<String> changelog;
+        if (providedChangelog != null) {
+            changelog = providedChangelog;
+        } else {
+            changelog = installed.hasSha()
+                    ? GitHub.compare(target, installed.sha, newest.headSha, 8, settings.token)
+                    : Collections.<String>emptyList();
+        }
 
         Diag.ok(activity, target.pkg, "发现更新：" + installed.label() + " → " + newest.ciLabel());
         // 缓存待更新信息：节流期间重开管理器时直接用它弹窗

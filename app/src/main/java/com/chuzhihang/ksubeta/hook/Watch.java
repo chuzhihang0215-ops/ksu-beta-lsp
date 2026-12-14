@@ -64,15 +64,10 @@ public final class Watch implements Application.ActivityLifecycleCallbacks {
             final Installed installed = Installed.read(activity, target);
             if (!installed.present) return;
 
-            // ── Token 门禁：没填 Token 就弹窗索要（不往下走）──
+            // Token 现在是可选的：没填也能用（走免 Token 的中转源）。
             // 读设置优先 Remote Preferences；它可能有延迟，再看一眼管理进程里缓存的那份
             String eff = s.token == null ? "" : s.token.trim();
             if (eff.length() == 0) eff = Local.managerToken(activity, target.pkg).trim();
-            if (eff.length() == 0) {
-                Log.i("还没有 GitHub Token，弹窗索要");
-                TokenGate.showMissing(activity);
-                return;
-            }
             final Settings sWithToken = s.withToken(eff);
 
             // 装上了新版 → 清掉待更新缓存

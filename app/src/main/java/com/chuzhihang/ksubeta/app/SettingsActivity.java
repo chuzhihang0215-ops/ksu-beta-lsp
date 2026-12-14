@@ -24,6 +24,7 @@ import android.widget.Toast;
 import com.chuzhihang.ksubeta.core.Build;
 import com.chuzhihang.ksubeta.core.GitHub;
 import com.chuzhihang.ksubeta.core.Installed;
+import com.chuzhihang.ksubeta.core.Relay;
 import com.chuzhihang.ksubeta.core.Store;
 import com.chuzhihang.ksubeta.core.Target;
 import com.chuzhihang.ksubeta.core.TokenCheck;
@@ -72,15 +73,7 @@ public class SettingsActivity extends Activity {
         tokenCheckedOnOpen = true;
         final String t = Store.token(this);
         if (t == null || t.trim().length() == 0) {
-            TokenDialog.show(this, "还没有 GitHub Token",
-                    "还没有填写 GitHub Token。\n它是下载 KernelSU CI 安装包所必需的（检查更新本身不需要它）。",
-                    "", new TokenDialog.OnSaved() {
-                        @Override
-                        public void onSaved(String token) {
-                            RemotePrefs.putString(SettingsActivity.this, Store.K_TOKEN, token);
-                            buildUi();
-                        }
-                    });
+            // 免 Token 模式：没填 Token 也能用（走中转源），不再弹窗索要
             return;
         }
         new Thread(new Runnable() {
@@ -125,7 +118,9 @@ public class SettingsActivity extends Activity {
 
         addTitle("KSU 内测版监控 · LSPosed 模块");
         addCaption("打开 KernelSU / KernelSU-Next 管理器时，自动检查官方 CI 的最新内测构建，"
-                + "发现更新就在管理器里弹出更新对话框。");
+                + "发现更新就在管理器里弹出更新对话框。\n"
+                + "默认免 Token：自动走 GitHub Actions 中转源（本仓库 Release），不用填 GitHub Token；"
+                + "填了 Token 则走 GitHub API 直连。");
 
         addSwitch("启用检查", Store.enabled(this), new OnChecked() {
             @Override
@@ -162,7 +157,7 @@ public class SettingsActivity extends Activity {
             }
         });
 
-        addValueRow("GitHub Token", Store.token(this).length() > 0 ? "已填写" : "未填写（下载需要）",
+        addValueRow("GitHub Token", Store.token(this).length() > 0 ? "已填写" : "未填写（可选，默认免 Token）",
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -241,7 +236,7 @@ public class SettingsActivity extends Activity {
         et.setText(Store.token(this));
         new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                 .setTitle("GitHub Token")
-                .setMessage("只需要 Actions: read 权限，用于下载 CI 产物。留空则无法下载，但检查更新仍可用。")
+                .setMessage("可选。留空 = 默认的免 Token 中转源（推荐，可正常检查与下载）；填了 = 走 GitHub API 直连（需要 Actions: read 权限）。")
                 .setView(et)
                 .setPositiveButton("保存", new DialogInterface.OnClickListener() {
                     @Override
@@ -262,9 +257,8 @@ public class SettingsActivity extends Activity {
 
     /** GitHub Token 获取说明：三种方式任选其一。 */
     private void showTokenGuide() {
-        String intro = "为什么需要 Token\n"
-                + "检查更新用公开接口，不需要 Token；但下载 CI 安装包必须认证，"
-                + "这是 GitHub 的规定。Token 只存在你本机，不会上传。\n\n"
+        String intro = "Token 是可选的：不填也能用（默认走 GitHub Actions 中转源）。\n"
+                + "填了会走 GitHub API 直连，需要 Actions: read 权限。Token 只存在你本机，不会上传。\n\n"
                 + "三种获取方式（任选一种，点下方按钮查看步骤）\n"
                 + "· 方式一：细粒度 Token（推荐，权限最小）\n"
                 + "· 方式二：经典 Token（步骤最少）\n"
@@ -544,8 +538,9 @@ public class SettingsActivity extends Activity {
                 + "1. LSPosed 里模块已启用\n"
                 + "2. 作用域勾选了「KernelSU」（或 KernelSU-Next）\n"
                 + "3. 把管理器从最近任务划掉后重新打开\n"
-                + "4. 已到检查间隔（默认 30 分钟）\n\n"
-                + "下载需要 GitHub Token，只要 Actions: read 权限。\n\n"
+                + "4. 已到检查间隔（默认 10 分钟）\n\n"
+                + "默认免 Token：自动走 GitHub Actions 中转源，无需任何 Token。\n"
+                + "想直连 GitHub API 才需要填 Token（Actions: read）。\n\n"
                 + "日志：adb logcat -s KSUBetaLSP";
         new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                 .setTitle("说明 / 排障")
@@ -594,14 +589,21 @@ public class SettingsActivity extends Activity {
                             continue;
                         }
                         out.append("已装 ").append(ins.label()).append('\n');
-                        List<Build> builds = GitHub.fetchRuns(t, 5, token);
-                        if (builds.isEmpty()) {
-                            out.append("  没有成功的构建\n");
-                            continue;
+                        Build newest;
+                        if (token.trim().length() == 0 && Relay.supports(t)) {
+                            Relay.Info ri = Relay.fetch();
+                            newest = Relay.toBuild(ri, t);
+                            out.append("  数据源：免 Token 中转（kernelsu-latest）\n");
+                        } else {
+                            List<Build> builds = GitHub.fetchRuns(t, 5, token);
+                            if (builds.isEmpty()) {
+                                out.append("  没有成功的构建\n");
+                                continue;
+                            }
+                            newest = builds.get(0);
+                            long count = GitHub.commitCount(t, newest.headSha, token);
+                            if (count > 0) newest = newest.withCommitCount(count);
                         }
-                        Build newest = builds.get(0);
-                        long count = GitHub.commitCount(t, newest.headSha, token);
-                        if (count > 0) newest = newest.withCommitCount(count);
                         out.append("  最新 ").append(newest.ciLabel())
                                 .append("  ").append(newest.sha8()).append('\n');
                         out.append("  ").append(newest.title).append('\n');
