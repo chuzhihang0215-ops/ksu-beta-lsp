@@ -34,7 +34,7 @@ jobs:
         id: meta
         run: |
           RUN=${{ github.run_number }}
-          echo "vname=2.4.0" >> "$GITHUB_OUTPUT"
+          echo "vname=2.4.1" >> "$GITHUB_OUTPUT"
           echo "vcode=$RUN" >> "$GITHUB_OUTPUT"
 
       # 只有配了 keystore secret 才会签正式包；否则出 debug 包（同样可安装）
@@ -90,8 +90,8 @@ jobs:
         run: |
           PREV=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)
           if [ -n "$PREV" ]; then RANGE="$PREV..HEAD"; else RANGE="HEAD"; fi
-          git log --pretty=format:'%s' "$RANGE" > /tmp/notes.txt || true
-          if [ ! -s /tmp/notes.txt ]; then git log -1 --pretty=format:'%s' > /tmp/notes.txt; fi
+          git log --pretty=tformat:'%s' "$RANGE" > /tmp/notes.txt || true
+          if [ ! -s /tmp/notes.txt ]; then git log -1 --pretty=tformat:'%s' > /tmp/notes.txt; fi
           {
             echo 'body<<__NOTES_EOF__'
             echo '### 中文'
