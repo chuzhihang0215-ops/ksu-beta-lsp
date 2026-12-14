@@ -246,22 +246,39 @@ public class DownloadActivity extends Activity {
         });
     }
 
-    /** 匿名下载中转源文件（不带任何 Authorization）。 */
+    /**
+     * 匿名下载中转源文件（不带任何 Authorization）。
+     * 手动处理 302：github.com → release-assets.githubusercontent.com 是跨域跳转，
+     * 不依赖 HttpURLConnection 的自动跟随（Android 上跨域 302 的行为不可控）。
+     */
     private void downloadRelay(String url, File dest) throws IOException {
-        HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
-        try {
-            conn.setRequestProperty("User-Agent", "KSUBetaLSP/1.0");
-            conn.setConnectTimeout(20000);
-            conn.setReadTimeout(180000);
-            conn.setInstanceFollowRedirects(true);
-            int code = conn.getResponseCode();
-            if (code < 200 || code >= 300) {
-                throw new IOException("中转源下载失败 HTTP " + code);
+        String cur = url;
+        for (int i = 0; i < 5; i++) {
+            HttpURLConnection conn = (HttpURLConnection) new URL(cur).openConnection();
+            try {
+                conn.setRequestProperty("User-Agent", "KSUBetaLSP/1.0");
+                conn.setConnectTimeout(20000);
+                conn.setReadTimeout(180000);
+                conn.setInstanceFollowRedirects(false);
+                int code = conn.getResponseCode();
+                if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                    String loc = conn.getHeaderField("Location");
+                    if (loc == null || loc.length() == 0) {
+                        throw new IOException("中转源重定向缺 Location（HTTP " + code + "）");
+                    }
+                    cur = new URL(new URL(cur), loc).toString();
+                    continue;
+                }
+                if (code < 200 || code >= 300) {
+                    throw new IOException("中转源下载失败 HTTP " + code);
+                }
+                streamToFile(conn, dest);
+                return;
+            } finally {
+                conn.disconnect();
             }
-            streamToFile(conn, dest);
-        } finally {
-            conn.disconnect();
         }
+        throw new IOException("中转源重定向次数过多");
     }
 
     private void setMessage(final String text) {

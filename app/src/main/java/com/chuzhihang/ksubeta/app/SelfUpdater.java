@@ -190,46 +190,58 @@ public final class SelfUpdater {
     }
 
     private static void download(String url, File dest, final ProgressDialog pd) throws IOException {
-        HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
-        try {
-            conn.setRequestProperty("User-Agent", "KSUBetaLSP/1.0");
-            conn.setConnectTimeout(20000);
-            conn.setReadTimeout(180000);
-            conn.setInstanceFollowRedirects(true);
-            int code = conn.getResponseCode();
-            if (code < 200 || code >= 300) throw new IOException("HTTP " + code);
-            long total = conn.getContentLengthLong();
-            InputStream in = new BufferedInputStream(conn.getInputStream(), 64 * 1024);
-            FileOutputStream out = new FileOutputStream(dest);
+        // 手动处理 302（github.com → release-assets.githubusercontent.com 跨域跳转）
+        String cur = url;
+        for (int i = 0; i < 5; i++) {
+            HttpURLConnection conn = (HttpURLConnection) new URL(cur).openConnection();
             try {
-                byte[] buf = new byte[64 * 1024];
-                long read = 0;
-                int n;
-                int last = -1;
-                while ((n = in.read(buf)) > 0) {
-                    out.write(buf, 0, n);
-                    read += n;
-                    if (total > 0) {
-                        final int pct = (int) (read * 100L / total);
-                        if (pct != last) {
-                            last = pct;
-                            pd.setProgress(pct);
+                conn.setRequestProperty("User-Agent", "KSUBetaLSP/1.0");
+                conn.setConnectTimeout(20000);
+                conn.setReadTimeout(180000);
+                conn.setInstanceFollowRedirects(false);
+                int code = conn.getResponseCode();
+                if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                    String loc = conn.getHeaderField("Location");
+                    if (loc == null || loc.length() == 0) throw new IOException("重定向缺 Location（HTTP " + code + "）");
+                    cur = new URL(new URL(cur), loc).toString();
+                    continue;
+                }
+                if (code < 200 || code >= 300) throw new IOException("HTTP " + code);
+                long total = conn.getContentLengthLong();
+                InputStream in = new BufferedInputStream(conn.getInputStream(), 64 * 1024);
+                FileOutputStream out = new FileOutputStream(dest);
+                try {
+                    byte[] buf = new byte[64 * 1024];
+                    long read = 0;
+                    int n;
+                    int last = -1;
+                    while ((n = in.read(buf)) > 0) {
+                        out.write(buf, 0, n);
+                        read += n;
+                        if (total > 0) {
+                            final int pct = (int) (read * 100L / total);
+                            if (pct != last) {
+                                last = pct;
+                                pd.setProgress(pct);
+                            }
                         }
                     }
+                } finally {
+                    try {
+                        out.close();
+                    } catch (IOException ignored) {
+                    }
+                    try {
+                        in.close();
+                    } catch (IOException ignored) {
+                    }
                 }
+                return;
             } finally {
-                try {
-                    out.close();
-                } catch (IOException ignored) {
-                }
-                try {
-                    in.close();
-                } catch (IOException ignored) {
-                }
+                conn.disconnect();
             }
-        } finally {
-            conn.disconnect();
         }
+        throw new IOException("重定向次数过多");
     }
 
     private static void toast(Activity a, String msg) {
