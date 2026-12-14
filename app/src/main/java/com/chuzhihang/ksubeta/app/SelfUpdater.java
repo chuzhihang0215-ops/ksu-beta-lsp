@@ -37,15 +37,17 @@ public final class SelfUpdater {
     private SelfUpdater() {
     }
 
-    /** 打开模块 App 时调用：节流后自动检查。 */
+    /**
+     * 打开模块 App 时调用：自动检查。
+     * 不做时间节流（之前 30 分钟节流导致"刚装过 → 30 分钟内再打开就不弹"）；
+     * 只做「同一进程只自动查一次」——手动按钮随时可以再查。
+     */
     public static void autoCheck(final Activity activity) {
         if (checkedThisProcess) return;
         checkedThisProcess = true;
         try {
-            SharedPreferences sp = activity.getSharedPreferences(PREF, Context.MODE_PRIVATE);
-            long last = sp.getLong("last_check", 0L);
-            if (System.currentTimeMillis() - last < AUTO_INTERVAL_MS) return;
-            sp.edit().putLong("last_check", System.currentTimeMillis()).apply();
+            activity.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+                    .edit().putLong("last_check", System.currentTimeMillis()).apply();
         } catch (Throwable ignored) {
         }
         doCheck(activity, false);

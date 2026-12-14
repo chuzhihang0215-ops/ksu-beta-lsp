@@ -65,9 +65,9 @@ public final class Watch implements Application.ActivityLifecycleCallbacks {
             if (!installed.present) return;
 
             // Token 现在是可选的：没填也能用（走免 Token 的中转源）。
-            // 读设置优先 Remote Preferences；它可能有延迟，再看一眼管理进程里缓存的那份
+            // 只用 Remote Preferences 里的值（权威）；不再用管理进程的旧缓存
+            // （v2.1 存过 managerToken，清空 Token 后它还在，会让 Dialog 误判"有 Token"）。
             String eff = s.token == null ? "" : s.token.trim();
-            if (eff.length() == 0) eff = Local.managerToken(activity, target.pkg).trim();
             final Settings sWithToken = s.withToken(eff);
 
             // 装上了新版 → 清掉待更新缓存

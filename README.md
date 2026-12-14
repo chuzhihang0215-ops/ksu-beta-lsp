@@ -157,6 +157,8 @@ v2.0 已从**已废弃的旧版 XposedBridge API**（`de.robv.android.xposed.*`�
 
 ## 版本记录
 
+- **v2.4.3** 修：清空 Token 后残留的管理进程 managerToken 旧缓存会让 Dialog 误判“有 Token”→ relay 标志 false → DownloadActivity 报「还没填 GitHub Token」。去掉旧缓存兜底，且 DownloadActivity 见 token 为空一律走 relay。模块自更新自动检测去掉 30 分钟节流（只在同进程自动查一次）。
+
 - **v2.4.2** 免 Token 中转下载改为手动处理 302 跳转（github.com → release-assets.githubusercontent.com 跨域）；模块自更新下载同样处理。
 
 - **v2.4** 模块自身更新检测（GitHub Releases → 新版本弹窗 + 更新内容 + 下载安装）；发布说明改由 git log 自动生成（Release body = 本次提交列表）。

@@ -175,12 +175,10 @@ public class DownloadActivity extends Activity {
 
     private void runDownload(Target t, long runId, String token, String label,
                              String sha, long versionCode) throws IOException {
-        if (relayMode) {
+        if (relayMode || token.length() == 0) {
+            // 没 Token（或 Dialog 已判定 relay）→ 走免 Token 中转源
             runRelayDownload(t, label, sha);
             return;
-        }
-        if (token.length() == 0) {
-            throw new IOException("还没填 GitHub Token。请打开「KSU 内测版监控」→ 设置，粘贴一个带 Actions: read 的 token。");
         }
 
         setMessage("查询构建产物…");
