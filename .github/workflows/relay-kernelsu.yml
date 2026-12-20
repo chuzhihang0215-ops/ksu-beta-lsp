@@ -47,8 +47,21 @@ jobs:
               raise SystemExit("no successful build-manager run")
           run = good[0]
 
-          arts = get_json(API + "/repos/tiann/KernelSU/actions/runs/%s/artifacts" % run["id"])["artifacts"]
+          # 注意：artifacts 接口默认 per_page=30，而该 run 已有 32 个 artifact，
+          # 不翻页会漏掉 "manager"（在第 2 页）→ 必须 per_page=100 + 翻页
+          arts = []
+          page = 1
+          while True:
+              j = get_json(API + "/repos/tiann/KernelSU/actions/runs/%s/artifacts?per_page=100&page=%d" % (run["id"], page))
+              arts.extend(j.get("artifacts", []))
+              if len(arts) >= j.get("total_count", 0) or not j.get("artifacts"):
+                  break
+              page += 1
+
           mgr = next((a for a in arts if a["name"] == "manager" and not a.get("expired")), None)
+          if not mgr:
+              # 兜底：repack-manager 没跑时只有 manager-gradle
+              mgr = next((a for a in arts if a["name"] == "manager-gradle" and not a.get("expired")), None)
           if not mgr:
               raise SystemExit("no manager artifact")
 
